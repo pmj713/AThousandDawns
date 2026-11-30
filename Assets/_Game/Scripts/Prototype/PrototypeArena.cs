@@ -149,6 +149,8 @@ namespace AThousandDawns.Prototype
                 }
                 if (keyboard.equalsKey.wasPressedThisFrame) SpawnMaster(EnemyKind.IronFist); // 고수 철권 마웅
                 if (keyboard.leftBracketKey.wasPressedThisFrame) SpawnMaster(EnemyKind.Hyegwang); // 폐사찰 고수 파계승 혜광
+                if (keyboard.semicolonKey.wasPressedThisFrame) SpawnMaster(EnemyKind.GoblinChief); // 판타지 고수 고블린 족장 (주술 족장, 플레이테스트 11-30)
+                if (keyboard.quoteKey.wasPressedThisFrame) SpawnMaster(EnemyKind.DarkElf); // 판타지 고수 다크 엘프 검사
                 if (keyboard.rightBracketKey.wasPressedThisFrame && (_boss == null || _boss.IsDead)) _boss = SpawnNearPlayer(EnemyKind.BloodBuddha); // 폐사찰 보스 혈불 (플레이어 곁에)
                 if (keyboard.gKey.wasPressedThisFrame && director != null && director.Player != null) director.Player.FillGauge();
                 if (keyboard.lKey.wasPressedThisFrame && director != null && director.Player != null) director.Player.GainLevelForTest(); // 시험용 레벨업
