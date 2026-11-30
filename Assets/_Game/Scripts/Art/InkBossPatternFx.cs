@@ -270,7 +270,7 @@ namespace AThousandDawns.Art
             InkParticles.SetRate(fire, length * 2f);
             var light = PointLight(pivot, new Color(1f, 0.55f, 0.2f), length * 0.6f, 0f);
             light.transform.localPosition = new Vector3(0f, length * 0.5f, 0f);
-            float t = 0f, burn = 2f;
+            float t = 0f, burn = 0.6f; // 플레이테스트 11-30: 쓰러진 자리 불길(판정)을 빼서 바닥 불길 띠 · 불꽃도 없이 금방 숯빛으로 가라앉아요
             bool landed = false, hidden = false;
             SpriteRenderer strip = null;
             Transform ground = null;
@@ -295,18 +295,6 @@ namespace AThousandDawns.Art
                 if (!landed && k >= 1f)
                 {
                     landed = true;
-                    if (_glow != null)
-                    {
-                        strip = FlatSprite(_glow, center, 1f, Yaw(dir), 0.04f, 3, new Color(1f, 0.45f, 0.1f, 0.6f));
-                        strip.transform.localScale = new Vector3(width * 1.2f * stripUnit, length * 1.08f * stripUnit, 1f);
-                    }
-                    ground = new GameObject("Bamboo Ground Fire").transform;
-                    ground.SetParent(transform, false);
-                    ground.SetPositionAndRotation(center, Quaternion.LookRotation(dir));
-                    var flames = InkParticles.Fire(ground, Vector3.zero, 0.35f, 1f);
-                    InkParticles.EmitBox(flames, Vector3.zero, new Vector3(width, 0.1f, length), 0.9f);
-                    InkParticles.SetRate(flames, length * width * 4f);
-                    Destroy(ground.gameObject, burn + 0.2f);
                     InkParticles.SetRate(fire, length * 7f);
                     for (int i = 0; i < 4; i++)
                         InkParticles.Burst(hinge + dir * (length * (i + 0.5f) / 4f) + Vector3.up * 0.3f, 10, new Color(1f, 0.85f, 0.4f, 1f), new Color(1f, 0.3f, 0.05f, 0.5f), 3f, 0.25f, 0.6f, -0.5f);

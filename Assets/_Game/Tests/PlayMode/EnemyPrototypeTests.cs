@@ -185,7 +185,7 @@ namespace AThousandDawns.Tests
             Assert.AreEqual(2, boss.Phase);
             Assert.IsNull(boss.Grove, "불타는 죽림 띠는 없어요");
 
-            // 불타는 대나무: 공격과 따로, 플레이어 근처에 3그루가 나란히 쓰러져요 (예고 → 판정 → 잠시 불길)
+            // 불타는 대나무: 공격과 따로, 플레이어 근처에 3그루가 나란히 쓰러져요 (예고 → 판정, 불길은 남지 않아요)
             int falls = 0;
             NokrimBrain.BambooFall += OnFall;
             try
@@ -195,7 +195,7 @@ namespace AThousandDawns.Tests
                 Assert.AreEqual(3, falls, "아트 신호도 그루마다");
                 Assert.AreEqual(3, boss.BambooBurning, "예고 중");
                 yield return WaitUntil(() => { _player.Heal(9999f); return boss.BambooBurning == 0; }, 6f);
-                Assert.AreEqual(0, boss.BambooBurning, "쓰러지고 불길이 꺼지면 사라져요");
+                Assert.AreEqual(0, boss.BambooBurning, "쓰러지면 바로 사라져요 (불길 없음)");
             }
             finally
             {

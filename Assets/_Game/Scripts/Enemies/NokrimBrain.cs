@@ -7,7 +7,7 @@ namespace AThousandDawns.Enemies
 {
     // 녹림왕 (죽림 보스, 몬스터 시트 고수·보스 패턴). 경직·넉백 없음. 거리에 따라 패턴을 고르고 같은 패턴은 연속 2번까지.
     // 1페이즈: 대도 휘두르기(가까울 때) · 돌진 → 내려찍기(멀 때) · 부하 부르기(20초마다, 부하가 다 쓰러졌을 때만, 페이즈마다 2번).
-    // 체력 50%: 1.5초 전환(무적) → 2페이즈: 불타는 대나무 (6초마다 플레이어 근처에 불붙은 대나무 3그루가 나란히 쓰러지고 잠시 불이 남아요, 공격과 따로),
+    // 체력 50%: 1.5초 전환(무적) → 2페이즈: 불타는 대나무 (6초마다 플레이어 근처에 불붙은 대나무 3그루가 나란히 쓰러져요 (불길은 남지 않아요 · 플레이테스트 11-30), 공격과 따로),
     //   휘두르기·돌진이 빨라지고 부하 부르기 없음.
     public sealed class NokrimBrain : EnemyBrain, IMasterBrain // 보스 칸(PrototypeArena.Boss)은 IMasterBrain으로 다뤄요
     {
@@ -15,13 +15,11 @@ namespace AThousandDawns.Enemies
 
         enum Pattern { None, Sweep, Charge, Summon }
 
-        struct Bamboo // 불타는 대나무 한 그루: 쓰러지기 전 예고 → 쓰러지며 판정 → 잠시 불길
+        struct Bamboo // 불타는 대나무 한 그루: 쓰러지기 전 예고 → 쓰러지며 판정 (불길은 플레이테스트 11-30에 뺐어요)
         {
             public Vector3 Center, Dir;
-            public float Length, Timer, Fire, Tick;
-            public bool Fallen;
+            public float Length, Timer;
             public Telegraph Marker;
-            public GameObject Flame;
         }
 
         const float ProbeHeight = 0.8f;
@@ -36,7 +34,6 @@ namespace AThousandDawns.Enemies
         float _summonWindup, _summonRecovery, _summonInterval;
         int _summonCount, _summonMaxPerPhase;
         float _bambooInterval, _bambooFirst, _bambooLength, _bambooWidth, _bambooGap, _bambooFall, _bambooRatio;
-        float _bambooFire, _bambooFireRatio, _bambooFireTick;
         int _bambooCount;
 
         Vector3 _zoneCenter;
@@ -80,7 +77,7 @@ namespace AThousandDawns.Enemies
         public bool IsTransitioning => _transitionTimer > 0f;
         public BurningGrove Grove => null; // 불타는 죽림은 없어졌어요 (불타는 대나무로). HUD가 아직 읽어서 남겨 둬요
         public int BambooDropped { get; private set; } // 지금까지 쓰러뜨린 대나무 수 (테스트용)
-        public int BambooBurning => _bamboos.Count; // 예고 중이거나 불타는 대나무 수
+        public int BambooBurning => _bamboos.Count; // 예고 중인 대나무 수 (쓰러지면 바로 사라져요)
         float SlamRecovery => Phase == 1 ? _slamRecovery : _p2SlamRecovery;
 
         // 결투장 (불타는 대나무 길이, 깨어나는 조건). 안 정하면 나온 자리를 가운데로 해요.
@@ -135,9 +132,6 @@ namespace AThousandDawns.Enemies
             _bambooGap = Tuning("p2_bamboo_gap", 3.5f);
             _bambooFall = Mathf.Max(0.05f, Tuning("p2_bamboo_fall", 1.2f));
             _bambooRatio = Tuning("p2_bamboo_ratio", 1f);
-            _bambooFire = Tuning("p2_bamboo_fire", 2f);
-            _bambooFireRatio = Tuning("p2_bamboo_fire_ratio", 0.2f);
-            _bambooFireTick = Mathf.Max(0.05f, Tuning("p2_bamboo_fire_tick", 0.5f));
         }
 
         protected override void OnInitialized()
@@ -454,37 +448,15 @@ namespace AThousandDawns.Enemies
             for (int i = _bamboos.Count - 1; i >= 0; i--)
             {
                 var b = _bamboos[i];
-                if (!b.Fallen)
+                b.Timer -= dt;
+                if (b.Marker != null) b.Marker.SetProgress(1f - Mathf.Clamp01(b.Timer / _bambooFall));
+                if (b.Timer <= 0f)
                 {
-                    b.Timer -= dt;
-                    if (b.Marker != null) b.Marker.SetProgress(1f - Mathf.Clamp01(b.Timer / _bambooFall));
-                    if (b.Timer <= 0f)
-                    {
-                        // 쓰러지며 한 번 맞고, 그 자리에 불이 남아요
-                        b.Fallen = true;
-                        if (b.Marker != null) Destroy(b.Marker.gameObject);
-                        b.Marker = null;
-                        if (InBamboo(b)) HitPlayer(_bambooRatio);
-                        b.Fire = _bambooFire;
-                        b.Tick = _bambooFireTick;
-                        b.Flame = MakeFlame(b);
-                    }
-                }
-                else
-                {
-                    b.Fire -= dt;
-                    b.Tick -= dt;
-                    if (b.Tick <= 0f)
-                    {
-                        b.Tick += _bambooFireTick;
-                        if (InBamboo(b)) Player.TryReceiveHit(AttackPower * _bambooFireRatio, b.Center, 0f, Body); // 불길: 넉백 없음
-                    }
-                    if (b.Fire <= 0f)
-                    {
-                        if (b.Flame != null) Destroy(b.Flame);
-                        _bamboos.RemoveAt(i);
-                        continue;
-                    }
+                    // 쓰러지며 한 번 맞아요 (플레이테스트 11-30: 쓰러진 자리에 남던 불길은 뺐어요)
+                    if (b.Marker != null) Destroy(b.Marker.gameObject);
+                    if (InBamboo(b)) HitPlayer(_bambooRatio);
+                    _bamboos.RemoveAt(i);
+                    continue;
                 }
                 _bamboos[i] = b;
             }
@@ -500,27 +472,10 @@ namespace AThousandDawns.Enemies
             return along <= b.Length * 0.5f + PlayerRadius && side <= _bambooWidth * 0.5f + PlayerRadius;
         }
 
-        // 쓰러진 자리의 불길 (임시 그림: 납작한 불 띠, 아트가 BambooFall로 덮어요)
-        GameObject MakeFlame(Bamboo b)
-        {
-            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            go.name = "Burning Bamboo (불타는 대나무)";
-            EnemyFactory.StripCollider(go);
-            go.transform.SetPositionAndRotation(new Vector3(b.Center.x, 0.02f, b.Center.z), Quaternion.LookRotation(b.Dir));
-            go.transform.localScale = new Vector3(_bambooWidth, 0.02f, b.Length);
-            var renderer = go.GetComponent<Renderer>();
-            if (Director.Visuals.fire != null) renderer.sharedMaterial = Director.Visuals.fire;
-            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            return go;
-        }
-
         void ClearBamboo()
         {
             foreach (var b in _bamboos)
-            {
                 if (b.Marker != null) Destroy(b.Marker.gameObject);
-                if (b.Flame != null) Destroy(b.Flame);
-            }
             _bamboos.Clear();
         }
 
@@ -530,6 +485,6 @@ namespace AThousandDawns.Enemies
             ClearBamboo();
         }
 
-        void OnDisable() => ClearBamboo(); // 방을 떠나 보스가 사라져도 불길이 남지 않게
+        void OnDisable() => ClearBamboo(); // 방을 떠나 보스가 사라져도 예고가 남지 않게
     }
 }
