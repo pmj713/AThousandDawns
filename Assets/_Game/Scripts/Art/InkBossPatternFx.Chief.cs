@@ -255,13 +255,20 @@ namespace AThousandDawns.Art
                         InkParticles.Burst(m + Vector3.up * 0.5f, 30, new Color(0.72f, 0.45f, 1f, 1f), new Color(0.25f, 0.08f, 0.4f, 0f), Mathf.Min(cw, cl) * 0.6f, 0.7f, 0.9f, -2f);
                         InkParticles.Burst(m + Vector3.up * 0.3f, 16, new Color(0.8f, 1f, 0.55f, 1f), new Color(CurseGreen.r, CurseGreen.g, CurseGreen.b, 0f), Mathf.Min(cw, cl) * 0.8f, 0.14f, 0.6f, -0.6f);
                         h.Flash(m + Vector3.up, CurseViolet, Mathf.Max(cw, cl) * 1.5f, 3f, 0.35f);
+                        if (_glow != null) // 칸 위에 흰 빛판이 번쩍했다 걷혀요 (보라 마법진 위 보라 연기라 안 읽혔어요 — 흰빛으로 대비)
+                        {
+                            var white = h.FlatSprite(_glow, m, Mathf.Max(cw, cl) * 1.3f, 0f, 0.07f, 7, new Color(1f, 0.95f, 1f, 0.85f));
+                            white.transform.localScale = new Vector3(cw * 1.2f / _glow.bounds.size.x, cl * 1.2f / _glow.bounds.size.y, 1f);
+                            h.FadeSprite(white, 0.35f);
+                        }
                         // 플레이테스트 11-30: 칸이 넓어(약 20×12) 가운데 한 점만 터지면 듬성듬성했어요 — 칸 바닥 3×3 자리마다 보랏빛 기둥과 녹색 불티가 솟아요
                         for (int gx = -1; gx <= 1; gx++)
                             for (int gz = -1; gz <= 1; gz++)
                             {
                                 Vector3 at = m + new Vector3(gx * cw * 0.32f + Random.Range(-0.6f, 0.6f), 0.2f, gz * cl * 0.32f + Random.Range(-0.6f, 0.6f));
-                                InkParticles.Burst(at, 14, new Color(0.78f, 0.5f, 1f, 1f), new Color(0.3f, 0.08f, 0.45f, 0f), 1.6f, 0.65f, 0.75f, -3.2f); // 위로 솟는 보랏빛 기둥
-                                InkParticles.Burst(at, 6, new Color(0.85f, 1f, 0.6f, 1f), new Color(CurseGreen.r, CurseGreen.g, CurseGreen.b, 0f), 2.6f, 0.12f, 0.55f, -1f); // 튀는 녹색 불티
+                                InkParticles.Burst(at, 16, new Color(1f, 0.92f, 1f, 1f), new Color(0.62f, 0.25f, 1f, 0f), 1.2f, 0.5f, 0.7f, -9f); // 위로 빠르게 솟는 흰보라 기둥 (캡처: 보라 연기는 보라 마법진 선에 묻혔어요 — 흰 속으로 대비)
+                                InkParticles.Burst(at, 10, new Color(0.78f, 0.5f, 1f, 0.9f), new Color(0.3f, 0.08f, 0.45f, 0f), 2.2f, 0.7f, 0.6f, -2f); // 둘레 보랏빛 연기
+                                InkParticles.Burst(at, 10, new Color(0.95f, 1f, 0.7f, 1f), new Color(CurseGreen.r, CurseGreen.g, CurseGreen.b, 0f), 4f, 0.2f, 0.6f, -2.5f); // 튀는 녹색 불티 (더 크고 빠르게)
                             }
                     }
                     AThousandDawns.Fx.ScreenShake.Kick(0.35f, 0.4f); // 땅이 울려요
