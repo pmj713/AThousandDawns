@@ -41,12 +41,6 @@ namespace AThousandDawns.Enemies
         public static event System.Action<GoblinChiefBrain, Vector3, float> CurseBurst;        // 저주 원이 터진 자리 · 반경
         public static event System.Action<GoblinChiefBrain, Vector3, Vector2, int> SigilDrawn; // 대마법진 (결투장 가운데, 크기, 안전한 칸 0~3: x−z− · x+z− · x−z+ · x+z+)
         public static event System.Action<GoblinChiefBrain> SigilBurst;                        // 대마법진이 터진 순간
-        // 예전 근접 족장 신호 (함성 · 덫). 지금은 울리지 않아요 — 아트 쪽 구독이 정리될 때까지 남겨 둬요
-#pragma warning disable CS0067
-        public static event System.Action<GoblinChiefBrain> WarCry;
-        public static event System.Action<GoblinChiefBrain, Vector3> TrapThrown;
-        public static event System.Action<GoblinChiefBrain, Vector3, GhostFire> TrapLanded;
-#pragma warning restore CS0067
 
         Pattern _pattern, _lastPattern;
         int _repeat, _maxRepeat;
