@@ -273,7 +273,15 @@ namespace AThousandDawns.Enemies
         void DrawSigil()
         {
             ClearSigil();
-            Vector3 p = Player.transform.position - _zoneCenter;
+            // 결투장 밖에 있으면 (마을 · 시험장에서 불러 쫓아다니면 처음 부른 자리가 결투장이에요) 이번 마법진은 플레이어 자리를 가운데로 (플레이테스트 11-30: 화면 밖에 깔려 안 나온 것처럼 보였어요)
+            Vector3 center = _zoneCenter;
+            Vector3 fromCenter = Player.transform.position - center;
+            if (Mathf.Abs(fromCenter.x) > _zoneSize.x * 0.5f || Mathf.Abs(fromCenter.z) > _zoneSize.y * 0.5f)
+            {
+                center = Player.transform.position;
+                center.y = 0f;
+            }
+            Vector3 p = Player.transform.position - center;
             int playerCell = (p.x >= 0f ? 1 : 0) + (p.z >= 0f ? 2 : 0);
             int safe = (playerCell + 1 + Random.Range(0, 3)) % 4;
             float w = _zoneSize.x * 0.5f, l = _zoneSize.y * 0.5f;
@@ -282,14 +290,14 @@ namespace AThousandDawns.Enemies
                 if (c == safe) continue;
                 float sx = (c & 1) == 0 ? -1f : 1f;
                 bool north = (c & 2) != 0;
-                Vector3 from = _zoneCenter + new Vector3(sx * w * 0.5f, 0f, north ? 0f : -l);
+                Vector3 from = center + new Vector3(sx * w * 0.5f, 0f, north ? 0f : -l);
                 var marker = Telegraph.Create(null, Director.Visuals.telegraphBase, Director.Visuals.telegraphFill, Director.Visuals.telegraphOutline);
                 marker.Show(TelegraphShapes.Rect(w, l));
                 marker.SetPose(from, Vector3.forward);
                 marker.SetProgress(0f);
                 _sigil.Add((from, w, l, marker));
             }
-            SigilDrawn?.Invoke(this, _zoneCenter, _zoneSize, safe);
+            SigilDrawn?.Invoke(this, center, _zoneSize, safe);
         }
 
         void BurstSigil()
