@@ -731,9 +731,9 @@ namespace AThousandDawns.Tests
             Assert.LessOrEqual(elf.Damageable.Health, hurt + 0.01f, "흡혈이 없어요");
         }
 
-        // 보스 패턴 개편: 철권 마웅 · 오우거 · 데스나이트는 근접 · 먼 거리 수가 서로 겹치지 않아요 (고블린 족장은 플레이테스트 11-30에 주술 족장이 되어 빠졌어요)
+        // 보스 패턴 개편: 철권 마웅 · 데스나이트는 근접 · 먼 거리 수가 서로 겹치지 않아요 (고블린 족장은 주술 족장, 오우거는 도약을 빼서 플레이테스트 11-30에 빠졌어요)
         [UnityTest]
-        public IEnumerator 철권_계열_보스는_저마다_다른_근접과_먼_거리_수([Values(EnemyKind.IronFist, EnemyKind.Ogre, EnemyKind.DeathKnight)] EnemyKind kind)
+        public IEnumerator 철권_계열_보스는_저마다_다른_근접과_먼_거리_수([Values(EnemyKind.IronFist, EnemyKind.DeathKnight)] EnemyKind kind)
         {
             yield return Load();
             var director = Object.FindFirstObjectByType<EnemyDirector>();
@@ -787,7 +787,7 @@ namespace AThousandDawns.Tests
                 Assert.IsTrue(descendedThere, "내려앉기 시작할 때 이미 그 자리에 있어요");
                 Assert.That(landAt - descendAt, Is.InRange(air * 0.5f, air + 0.2f), "내려앉기 시작 → 땅에 닿기까지 leap_air초");
             }
-            string melee = kind switch { EnemyKind.IronFist => "주먹 2연타", EnemyKind.Ogre => "몽둥이 내려찍기", _ => "대검 내려베기" };
+            string melee = kind switch { EnemyKind.IronFist => "주먹 2연타", _ => "대검 내려베기" };
             Assert.IsTrue(names.Contains(melee) || names.Contains("잡아 던지기"), string.Join(",", names));
             if (kind == EnemyKind.IronFist) Assert.IsTrue(grabbed, "붙어 있으면 잡아 던지기");
             else Assert.IsTrue(leapt, "멀어지면 뛰어 와요");
@@ -837,6 +837,69 @@ namespace AThousandDawns.Tests
             Assert.IsTrue(sigil && safeCell >= 0 && safeCell < 4, "2페이즈 대마법진 (안전한 칸 하나)");
         }
 
+        // 오우거 바위 뿌리기 (플레이테스트 11-30): 멀리 있어도 써요 — 둘레 내리치기 + 플레이어 둘레 바위. 도약은 없어요. 2페이즈엔 공격력이 세져요
+        [UnityTest]
+        public IEnumerator 오우거는_멀리서도_바위를_뿌리고_도약하지_않음()
+        {
+            yield return Load();
+            var director = Object.FindFirstObjectByType<EnemyDirector>();
+            var player = Object.FindFirstObjectByType<PlayerController>();
+            var ogre = (OgreBrain)director.Spawn(EnemyKind.Ogre, player.transform.position + new Vector3(0f, 0f, 9f));
+            ((IMasterBrain)ogre).SetZone(player.transform.position + new Vector3(0f, 0f, 4f), new Vector2(40f, 30f));
+            bool slammed = false, thrown = false, leapt = false;
+            System.Action<OgreBrain> onSlam = o => slammed |= o == ogre;
+            System.Action<OgreBrain> onThrow = o => thrown |= o == ogre;
+            System.Action<IronFistBrain, Vector3, Vector3> onLeap = (b, a, c) => leapt |= b == ogre;
+            OgreBrain.GroundSlam += onSlam;
+            OgreBrain.RockThrown += onThrow;
+            IronFistBrain.FarLeaped += onLeap;
+            Time.timeScale = 2f;
+            var cc = player.GetComponent<CharacterController>();
+            float end = Time.time + 20f;
+            while (Time.time < end && !(slammed && thrown))
+            {
+                player.Heal(9999f);
+                Vector3 away = player.transform.position - ogre.transform.position; // 멀리 떨어져 있어요
+                away.y = 0f;
+                if (away.magnitude < 8f && away.sqrMagnitude > 1e-4f) cc.Move(away.normalized * 6f * Time.deltaTime);
+                yield return null;
+            }
+            OgreBrain.GroundSlam -= onSlam;
+            OgreBrain.RockThrown -= onThrow;
+            IronFistBrain.FarLeaped -= onLeap;
+            Time.timeScale = 1f;
+            Assert.IsTrue(slammed && thrown, "멀리 있어도 바위 뿌리기 (내리치기 + 바위)");
+            Assert.IsFalse(leapt, "도약은 없어요");
+            float before = ogre.AttackStat;
+            ogre.Damageable.ApplyHit(Mathf.CeilToInt(ogre.Damageable.MaxHealth * 0.55f), false);
+            yield return new WaitForSeconds(2f);
+            Assert.AreEqual(2, ogre.Phase);
+            Assert.Greater(ogre.AttackStat, before * 1.2f, "2페이즈: 지친 대신 한 방이 세져요");
+        }
+
+        // 다크 엘프 그림자 회오리 (플레이테스트 11-30, 독 단검 대신): 거리와 상관없이 둘레 베기 + 사방 검기
+        [UnityTest]
+        public IEnumerator 다크_엘프는_멀리서도_그림자_회오리를_써요()
+        {
+            yield return Load();
+            var director = Object.FindFirstObjectByType<EnemyDirector>();
+            var player = Object.FindFirstObjectByType<PlayerController>();
+            var elf = (DarkElfBrain)director.Spawn(EnemyKind.DarkElf, player.transform.position + new Vector3(0f, 0f, 7f));
+            bool whirled = false;
+            System.Action<DarkElfBrain, Vector3, float> onWhirl = (e, at, r) => whirled |= e == elf;
+            DarkElfBrain.Whirled += onWhirl;
+            Time.timeScale = 2f;
+            float end = Time.time + 15f;
+            while (Time.time < end && !whirled)
+            {
+                player.Heal(9999f);
+                yield return null;
+            }
+            DarkElfBrain.Whirled -= onWhirl;
+            Time.timeScale = 1f;
+            Assert.IsTrue(whirled, "그림자 회오리");
+        }
+
         // 다크 엘프 쌍검 난무에 맞으면 독 (체력이 조금씩 줄지만 쓰러지지 않아요)
         [UnityTest]
         public IEnumerator 다크_엘프_쌍검_난무에_맞으면_독()
@@ -863,17 +926,17 @@ namespace AThousandDawns.Tests
             yield return Load();
             var director = Object.FindFirstObjectByType<EnemyDirector>();
             var player = Object.FindFirstObjectByType<PlayerController>();
-            var boss = director.Spawn(EnemyKind.Ogre, player.transform.position + new Vector3(0f, 0f, 11f));
+            var boss = director.Spawn(EnemyKind.DeathKnight, player.transform.position + new Vector3(0f, 0f, 11f)); // 오우거는 도약을 뺐어요 (플레이테스트 11-30) — 데스나이트 어둠 걸음으로
             ((IMasterBrain)boss).SetZone(player.transform.position + new Vector3(0f, 0f, 5f), new Vector2(40f, 30f));
             bool leapt = false, volley = false;
             System.Action<EnemyBrain, Vector3, Vector3> onLeap = (e, a, b) => leapt |= e == boss;
             System.Action<EnemyBrain, Vector3> onVolley = (e, d) => volley |= e == boss;
-            System.Action<IronFistBrain, Vector3, Vector3> onOwnLeap = (e, a, b) => { leapt |= e == boss; volley |= e == boss; }; // 오우거는 이제 제 땅울림 도약이 먼 거리 대답이에요 (보스 공통기는 시트에서 꺼짐)
+            System.Action<IronFistBrain, Vector3, Vector3> onOwnLeap = (e, a, b) => { leapt |= e == boss; volley |= e == boss; }; // 데스나이트는 제 어둠 걸음이 먼 거리 대답이에요 (보스 공통기는 시트에서 꺼짐)
             IronFistBrain.FarLeaped += onOwnLeap;
             EnemyBrain.BossLeapStarted += onLeap;
             EnemyBrain.BossVolley += onVolley;
             Time.timeScale = 2f;
-            float end = Time.time + 35f; // 오우거는 돌진 · 바위 던지기가 길어서 넉넉히
+            float end = Time.time + 35f;
             Vector3 home = player.transform.position;
             var cc = player.GetComponent<CharacterController>();
             while (Time.time < end && !(leapt && volley))

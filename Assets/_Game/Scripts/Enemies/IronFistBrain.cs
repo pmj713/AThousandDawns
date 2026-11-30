@@ -18,8 +18,8 @@ namespace AThousandDawns.Enemies
     //   주먹 2연타: 가까울 때. 예고 0.5, 앞 부채꼴 1.5칸 70° × 2번 (0.35초 간격), 한 번에 0.5칸 전진, ×0.7, 빈틈 0.7
     //   잡아 던지기: 7초마다 붙어 있으면. 예고 0.6, 앞 부채꼴 1.6칸 80°에 잡히면 ×1.0 + 4칸 내던짐. 2페이즈는 예고 ×0.7
     //   돌진: 멀 때. 예고 0.8, 벽까지 직선 초당 13칸 + 넉백, ×1.0. 벽에 부딪히면 2.5초 기절 (2페이즈 1.5초)
-    //   권풍: 중간 거리에서 5초마다 크고 느린 장풍 한 발 (관통, ×0.8)
-    // 이어받는 판타지 고수 · 보스는 근접 · 특수 · 먼 거리 자리를 저마다 바꿔 끼워요 (고블린 족장 · 오우거 · 데스나이트).
+    //   권풍: 거리와 상관없이 5초마다 크고 느린 장풍 한 발 (관통, ×0.8 · 플레이테스트 11-30: 중간 거리에서만 쏘던 것)
+    // 이어받는 판타지 보스는 근접 · 특수 · 먼 거리 자리를 저마다 바꿔 끼워요 (오우거 · 데스나이트).
     public class IronFistBrain : EnemyBrain, IMasterBrain
     {
         public override string AttackName => _pattern switch
@@ -34,7 +34,7 @@ namespace AThousandDawns.Enemies
         // ── 자리 바꿔 끼우기 (이어받는 쪽)
         protected enum MeleeKind { Jab, Sweep, Overhead, TwinRect }
         protected enum SpecialKind { Grab, None }
-        protected enum FarKind { Charge, Leap }
+        protected enum FarKind { Charge, Leap, None } // None: 먼 거리 전용 수 없이 다가가며 TryMidRange (오우거, 플레이테스트 11-30)
         protected virtual MeleeKind Melee => MeleeKind.Jab;
         protected virtual SpecialKind Special => SpecialKind.Grab;
         protected virtual FarKind Far => FarKind.Charge;
@@ -111,39 +111,41 @@ namespace AThousandDawns.Enemies
             _jabRadius = Tuning("jab_radius", 1.5f);
             _jabAngle = Tuning("jab_angle", 70f);
             _jabGap = Tuning("jab_gap", 0.35f);
-            _jabLunge = Tuning("jab_lunge", 0.5f);
+            _jabLunge = Melee == MeleeKind.Jab ? Tuning("jab_lunge", 0.5f) : 0.5f; // 내려찍기(오우거 · 데스나이트)는 전진하지 않아요 (키도 없어요)
             _meleeLength = Tuning("melee_length", 3.5f);
             _meleeWidth = Tuning("melee_width", 1.3f);
-            _grabWindup = Tuning("grab_windup", 0.6f);
-            _grabRecovery = Tuning("grab_recovery", 0.9f);
-            _grabRatio = Tuning("grab_ratio", 1f);
-            _grabRadius = Tuning("grab_radius", 1.6f);
-            _grabAngle = Tuning("grab_angle", 80f);
-            _grabThrow = Tuning("grab_throw", 4f);
-            _grabInterval = Tuning("grab_interval", 7f);
-            _grabRange = Tuning("grab_range", 2f);
-            _chargeWindup = Tuning("charge_windup", 0.8f);
-            _chargeRatio = Tuning("charge_ratio", 1f);
-            _chargeSpeed = Tuning("charge_speed", 13f);
-            _chargeWidth = Tuning("charge_width", 1.2f);
-            _chargeKnockback = Tuning("charge_knockback", 1.5f);
-            _chargeMax = Tuning("charge_max", 16f);
-            _stun = Tuning("wall_stun", 2.5f);
-            _p2Stun = Tuning("p2_wall_stun", 1.5f);
-            _leapWindup = Tuning("leap_windup", 0.9f);
-            _leapRadius = Tuning("leap_radius", 2.2f);
-            _leapRatio = Tuning("leap_ratio", 1f);
-            _leapRecovery = Tuning("leap_recovery", 1f);
-            _leapInterval = Tuning("leap_interval", 6f);
-            _leapAir = Tuning("leap_air", 0.3f);
-            _waveInterval = Tuning("wave_interval", 5f);
-            _waveSpeed = Tuning("wave_speed", 7f);
-            _waveRadius = Tuning("wave_radius", 0.9f);
-            _waveRatio = Tuning("wave_ratio", 0.8f);
-            _waveRange = Tuning("wave_range", 12f);
-            _rockRatio = Tuning("rock_ratio", 0.8f);
-            _rockRadius = Tuning("rock_radius", 1f);
-            _rockFall = Tuning("rock_fall", 0.8f);
+            // 쓰지 않는 수의 키는 읽지 않아요 (시트에 없으면 GameConfig가 경고를 띄워요 — 오우거 · 데스나이트에 잡기 · 돌진 · 권풍 키가 없어요)
+            bool grab = Special == SpecialKind.Grab, charge = Far == FarKind.Charge, leap = Far == FarKind.Leap, wave = Kind == EnemyKind.IronFist, rock = Kind == EnemyKind.Ogre;
+            _grabWindup = grab ? Tuning("grab_windup", 0.6f) : 0.6f;
+            _grabRecovery = grab ? Tuning("grab_recovery", 0.9f) : 0.9f;
+            _grabRatio = grab ? Tuning("grab_ratio", 1f) : 1f;
+            _grabRadius = grab ? Tuning("grab_radius", 1.6f) : 1.6f;
+            _grabAngle = grab ? Tuning("grab_angle", 80f) : 80f;
+            _grabThrow = grab ? Tuning("grab_throw", 4f) : 4f;
+            _grabInterval = grab ? Tuning("grab_interval", 7f) : 7f;
+            _grabRange = grab ? Tuning("grab_range", 2f) : 2f;
+            _chargeWindup = charge ? Tuning("charge_windup", 0.8f) : 0.8f;
+            _chargeRatio = charge ? Tuning("charge_ratio", 1f) : 1f;
+            _chargeSpeed = charge ? Tuning("charge_speed", 13f) : 13f;
+            _chargeWidth = charge ? Tuning("charge_width", 1.2f) : 1.2f;
+            _chargeKnockback = charge ? Tuning("charge_knockback", 1.5f) : 1.5f;
+            _chargeMax = charge ? Tuning("charge_max", 16f) : 16f;
+            _stun = charge ? Tuning("wall_stun", 2.5f) : 2.5f;
+            _p2Stun = charge ? Tuning("p2_wall_stun", 1.5f) : 1.5f;
+            _leapWindup = leap ? Tuning("leap_windup", 0.9f) : 0.9f;
+            _leapRadius = leap ? Tuning("leap_radius", 2.2f) : 2.2f;
+            _leapRatio = leap ? Tuning("leap_ratio", 1f) : 1f;
+            _leapRecovery = leap ? Tuning("leap_recovery", 1f) : 1f;
+            _leapInterval = leap ? Tuning("leap_interval", 6f) : 6f;
+            _leapAir = leap ? Tuning("leap_air", 0.3f) : 0.3f;
+            _waveInterval = wave ? Tuning("wave_interval", 5f) : 5f;
+            _waveSpeed = wave ? Tuning("wave_speed", 7f) : 7f;
+            _waveRadius = wave ? Tuning("wave_radius", 0.9f) : 0.9f;
+            _waveRatio = wave ? Tuning("wave_ratio", 0.8f) : 0.8f;
+            _waveRange = wave ? Tuning("wave_range", 12f) : 12f;
+            _rockRatio = rock ? Tuning("rock_ratio", 0.8f) : 0.8f;
+            _rockRadius = rock ? Tuning("rock_radius", 1f) : 1f;
+            _rockFall = rock ? Tuning("rock_fall", 0.8f) : 0.8f;
             _grabTimer = _grabInterval * 0.5f;
             _waveTimer = _waveInterval * 0.4f;
             ReadMoreTuning();
@@ -174,10 +176,11 @@ namespace AThousandDawns.Enemies
         protected override bool WantsToAttack(float distance)
         {
             if (IsTransitioning || _decisionTimer > 0f) return false;
+            if (Kind == EnemyKind.IronFist) TryMidRange(); // 철권 마웅 권풍: 거리와 상관없이 간격마다 (플레이테스트 11-30: 중간 거리에서만 쐈어요)
             Pattern next;
             if (Special == SpecialKind.Grab && _grabTimer <= 0f && distance <= _grabRange) next = Pattern.Quake;
             else if (distance <= _closeDistance) next = Pattern.Jab;
-            else if (distance >= _farDistance && (Far == FarKind.Charge || _leapTimer <= 0f)) next = Far == FarKind.Charge ? Pattern.Charge : Pattern.Leap;
+            else if (Far != FarKind.None && distance >= _farDistance && (Far == FarKind.Charge || _leapTimer <= 0f)) next = Far == FarKind.Charge ? Pattern.Charge : Pattern.Leap;
             else { TryMidRange(); return false; } // 중간 거리면 다가가며 저마다의 원거리 수 (권풍 · 바위 · 망령 기병 · 덫)
             if (next == _lastPattern && _repeat >= _maxRepeat)
             {
@@ -191,7 +194,7 @@ namespace AThousandDawns.Enemies
             float p2 = Phase >= 2 ? WindupP2 : 1f;
             switch (next)
             {
-                case Pattern.Jab: WindupTime = _jabWindup * p2; RecoveryTime = _jabRecovery; break;
+                case Pattern.Jab: WindupTime = _jabWindup * p2; RecoveryTime = _jabRecovery * (Phase >= 2 ? RecoveryP2 : 1f); break;
                 case Pattern.Quake:
                     WindupTime = _grabWindup * (Phase >= 2 ? 0.7f : 1f); RecoveryTime = _grabRecovery;
                     _grabTimer = _grabInterval;
@@ -218,6 +221,8 @@ namespace AThousandDawns.Enemies
 
         // 2페이즈 예고 배율 (오우거 분노처럼 이어받는 쪽이 바꿔요)
         protected virtual float WindupP2 => 1f;
+        // 2페이즈 근접기 빈틈 배율 (오우거 지친 타이밍)
+        protected virtual float RecoveryP2 => 1f;
 
         protected override void TickMovement(float dt, bool canAttack)
         {
@@ -424,13 +429,13 @@ namespace AThousandDawns.Enemies
             FistWave?.Invoke(this, dir);
         }
 
-        // 오우거 바위 던지기: 플레이어 둘레에 돌 3개 (예고 원 뒤 떨어짐)
-        protected void DropRocks()
+        // 오우거 바위: 플레이어 자리 하나 + 둘레 spreadMin~spreadMax칸에 나머지 (예고 원 뒤 떨어짐)
+        protected void DropRocks(int count = 3, float spreadMin = 1.5f, float spreadMax = 3f)
         {
             Vector3 p = Player.transform.position;
-            for (int i = 0; i < 3; i++)
+            for (int i = 0; i < count; i++)
             {
-                Vector3 at = i == 0 ? p : p + Quaternion.Euler(0f, Random.Range(0f, 360f), 0f) * Vector3.forward * Random.Range(1.5f, 3f);
+                Vector3 at = i == 0 ? p : p + Quaternion.Euler(0f, Random.Range(0f, 360f), 0f) * Vector3.forward * Random.Range(spreadMin, spreadMax);
                 at = Clamp(at);
                 var marker = Telegraph.Create(null, Director.Visuals.telegraphBase, Director.Visuals.telegraphFill, Director.Visuals.telegraphOutline);
                 marker.Show(TelegraphShapes.Circle(_rockRadius), true);

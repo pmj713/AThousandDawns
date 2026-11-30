@@ -246,9 +246,6 @@ nokrim.p2_bamboo_width,1.2,cell,대나무 폭,보스 패턴 개편
 nokrim.p2_bamboo_gap,3.5,cell,나란한 대나무 사이,보스 패턴 개편
 nokrim.p2_bamboo_fall,1.2,s,쓰러지기까지 예고,보스 패턴 개편
 nokrim.p2_bamboo_ratio,1,,쓰러질 때 피해 배율,보스 패턴 개편
-nokrim.p2_bamboo_fire,2,s,불길이 남는 시간,보스 패턴 개편
-nokrim.p2_bamboo_fire_ratio,0.2,,불길 한 틱 피해 배율,보스 패턴 개편
-nokrim.p2_bamboo_fire_tick,0.5,s,불길 피해 간격,보스 패턴 개편
 burn.stage4_bonus,50%,,#열양 4단계: 화상 피해 증가,상태이상!C23
 burn.stage6_extra_stacks,2,,#열양 6단계: 화상 최대 중첩 +2,상태이상!C24
 slow.stage4_bonus,30%,,#빙백 4단계: 둔화 효과 증가,상태이상!C42
@@ -1025,7 +1022,6 @@ irondragon.hook_range,10,cell,철룡 사슬 당기기 길이,
 irondragon.hook_width,1.2,cell,철룡 사슬 당기기 폭,
 irondragon.hook_ratio,0.6,,철룡 사슬 당기기 피해 배율 (맞으면 끌려와 바로 휘두르기),
 irondragon.hook_stop,2.5,cell,철룡 사슬 당기기: 끌려와 멈추는 거리,
-irondragon.summon_interval,25,s,철룡 수하 부르기 간격 (깃발수 하나 + 수적 졸개 둘 · 깃발수가 없을 때),
 irondragon.p2_geyser_interval,9,s,철룡 2페이즈 물기둥 간격,
 irondragon.p2_geyser_windup,0.6,s,철룡 물기둥 예고 (몸 둘레),
 irondragon.p2_geyser_fall,0.8,s,철룡 물기둥 바닥 예고 시간,
@@ -1298,18 +1294,19 @@ ogre.jab_gap,0.35,s,오우거 (jab_gap),차원 겹침 개편
 ogre.rock_ratio,0.8,,오우거 (rock_ratio),차원 겹침 개편
 ogre.rock_radius,1.3,cell,오우거 (rock_radius),차원 겹침 개편
 ogre.rock_fall,0.8,s,오우거 (rock_fall),차원 겹침 개편
-ogre.throw_interval,6,s,오우거 바위 던지기 간격 (중간 거리),차원 겹침 개편
 ogre.melee_length,4,cell,몽둥이 내려찍기 길이,보스 패턴 개편
 ogre.melee_width,1.4,cell,몽둥이 내려찍기 폭,보스 패턴 개편
-ogre.leap_windup,1,s,땅울림 도약 예고,보스 패턴 개편
-ogre.leap_radius,3,cell,땅울림 도약 충격파 반경,보스 패턴 개편
-ogre.leap_ratio,1.2,,땅울림 도약 피해 배율,보스 패턴 개편
-ogre.leap_recovery,1.2,s,땅울림 도약 빈틈,보스 패턴 개편
-ogre.leap_interval,7,s,땅울림 도약 간격,보스 패턴 개편
-ogre.leap_knockback,2,cell,땅울림 도약 넉백,보스 패턴 개편
-ogre.leap_air,0.3,s,땅울림 도약: 판정 이만큼 전에 내려앉을 자리로 옮겨 몸이 내려와요 (땅에 닿는 순간 = 판정 · 소리),보스 패턴 개편
-ogre.rage_speed,1.3,,분노 (2페이즈) 이동 배율,보스 패턴 개편
-ogre.rage_windup,0.8,,분노 (2페이즈) 예고 배율,보스 패턴 개편
+ogre.scatter_interval,6,s,바위 뿌리기 간격 (거리와 상관없이 · 땅울림 도약 · 바위 던지기 대신),플레이테스트 11-30
+ogre.scatter_windup,1,s,바위 뿌리기 예고 (몸 둘레 원이 차올라요 · 그동안 멈춰 서요),플레이테스트 11-30
+ogre.scatter_radius,2.5,cell,바위 뿌리기 내리치기 반경 (가까이 견제),플레이테스트 11-30
+ogre.scatter_ratio,1,,바위 뿌리기 내리치기 피해 배율,플레이테스트 11-30
+ogre.scatter_knockback,2,cell,바위 뿌리기 내리치기 넉백,플레이테스트 11-30
+ogre.scatter_rocks,5,,바위 뿌리기 바위 수 (하나는 플레이어 자리 · 바위 반경 rock_radius · 떨어지기까지 rock_fall),플레이테스트 11-30
+ogre.scatter_spread_min,2,cell,바위가 떨어지는 플레이어 둘레 최소 거리,플레이테스트 11-30
+ogre.scatter_spread_max,5,cell,바위가 떨어지는 플레이어 둘레 최대 거리,플레이테스트 11-30
+ogre.scatter_recovery,1,s,바위 뿌리기 뒤 숨 고르기 (서 있어요),플레이테스트 11-30
+ogre.tired_recovery,1.6,,지친 타이밍 (2페이즈): 내려찍기 · 바위 뿌리기 빈틈 배율 (분노 대신),플레이테스트 11-30
+ogre.tired_damage,1.3,,지친 타이밍 (2페이즈): 공격력 배율,플레이테스트 11-30
 boss_kit.enabled,0,,"보스 공통 견제기 · 이동기 (0이면 끔 · 보스마다 고유 패턴으로 바꿔 꺼 둠)",차원 겹침 개편
 boss_kit.far_distance,6,cell,원거리 견제기: 이보다 멀리 있으면,차원 겹침 개편
 boss_kit.far_time,2.5,s,원거리 견제기: 멀리 있는 시간이 이만큼 넘으면,차원 겹침 개편
@@ -1637,12 +1634,15 @@ darkelf.ambush_windup,0.4,s,그림자 기습 예고,보스 패턴 개편
 darkelf.ambush_radius,2.4,cell,그림자 기습 부채꼴 반경,보스 패턴 개편
 darkelf.ambush_angle,120,deg,그림자 기습 부채꼴 각도,보스 패턴 개편
 darkelf.ambush_ratio,1,,그림자 기습 피해 배율,보스 패턴 개편
-darkelf.dagger_interval,4,s,독 단검 간격,보스 패턴 개편
-darkelf.dagger_windup,0.45,s,독 단검 예고,보스 패턴 개편
-darkelf.dagger_min,4,cell,이 거리 밖이면 독 단검,보스 패턴 개편
-darkelf.dagger_speed,14,cell/s,독 단검 속도,보스 패턴 개편
-darkelf.dagger_range,14,cell,독 단검 사거리,보스 패턴 개편
-darkelf.dagger_ratio,0.6,,독 단검 피해 배율,보스 패턴 개편
+darkelf.whirl_interval,6,s,그림자 회오리 간격 (거리와 상관없이 · 독 단검 대신),플레이테스트 11-30
+darkelf.whirl_windup,0.6,s,그림자 회오리 예고,플레이테스트 11-30
+darkelf.whirl_radius,3,cell,그림자 회오리 둘레 베기 반경 (맞으면 독),플레이테스트 11-30
+darkelf.whirl_ratio,0.8,,그림자 회오리 둘레 베기 피해 배율,플레이테스트 11-30
+darkelf.whirl_blades,8,,그림자 회오리 끝에 날아가는 검기 수 (하나는 플레이어 쪽),플레이테스트 11-30
+darkelf.blade_speed,10,cell/s,그림자 검기 속도,플레이테스트 11-30
+darkelf.blade_range,10,cell,그림자 검기 사거리,플레이테스트 11-30
+darkelf.blade_radius,0.4,cell,그림자 검기 몸 크기,플레이테스트 11-30
+darkelf.blade_ratio,0.5,,그림자 검기 피해 배율,플레이테스트 11-30
 darkelf.poison_time,3,s,독 지속 (맞을 때마다 새로),보스 패턴 개편
 darkelf.poison_tick,0.5,s,독 피해 간격,보스 패턴 개편
 darkelf.poison_ratio,0.08,,독 한 틱 피해 배율 (체력 1에서 멈춤),보스 패턴 개편
