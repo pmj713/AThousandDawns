@@ -189,12 +189,13 @@ namespace AThousandDawns.Enemies
             }
         }
 
+        // 예고한 부채꼴 방향 그대로 (AimDirection은 예고 앞부분만 플레이어를 따라가다 고정돼요). 플레이테스트 11-30: 쏘는 순간 플레이어 쪽을 다시 재서
+        //   예고 뒤에 옮겨 간 자리로 날아왔어요
         void CastFireballs()
         {
-            Vector3 to = ToPlayer();
-            to.y = 0f;
-            Vector3 aim = to.sqrMagnitude > 1e-4f ? to.normalized : AimDirection;
-            AimDirection = aim;
+            Vector3 aim = AimDirection;
+            aim.y = 0f;
+            aim = aim.sqrMagnitude > 1e-4f ? aim.normalized : transform.forward;
             int count = FireCount;
             Vector3 origin = transform.position + Vector3.up * 1.1f + aim * (BodyRadius + 0.3f);
             for (int i = 0; i < count; i++)
