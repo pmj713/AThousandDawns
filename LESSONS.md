@@ -21,3 +21,5 @@
 - 런타임 스크립트가 공유 재질 에셋(바닥 Ink3D_Floor 등)을 바꿀 때, 원래 값은 Start에서 재질을 읽지 말고 씬 빌드 때 적어 둬요. 이전 실행이 되돌리지 못한 값이 원래 값이 되어 곱이 쌓여요 (타일 4 → 62.5). 바꾼 뒤엔 EditMode 테스트를 두 번 돌려 재질이 그대로인지 봐요.
 - Blender Skin 모디파이어는 굵은 줄기·가지 이음매에 구멍을 남기고, 구멍 난 면을 Voxel Remesh하면 줄기가 통째로 사라져요. 마디마다 닫힌 공·원뿔을 놓고 Remesh로 녹여요 (Trees/Tools~/treeskel.py).
 - VARCO 모델은 메시가 뿌리 오브젝트에 바로 붙어 있어요. 모델 공간으로 되돌릴 때 그 오브젝트의 장면 자리·방향·크기는 빼고 눕힘 보정(X 90°)만 써요 (잎이 9m로 어긋났어요).
+- VARCO 3D GLB는 50만 면에 8점짜리 상자(Cube)가 같이 들어와요. 손에 드는 소품은 Decimate로 수천 면까지 줄이고 상자는 가져올 때 빼요 (전체 작은 조각 지우기는 진짜 장식까지 지워요).
+- ImpFireball은 터질 때 FireballExploded 말고 EnemyDirector.SpawnBurst(Fireball)도 불러요 (InkBurstFx 주황 불길 · 그을음). 투사체 색을 바꾸면 이 폭발도 같이 봐야 해요.

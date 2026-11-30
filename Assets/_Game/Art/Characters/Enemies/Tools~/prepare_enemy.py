@@ -14,6 +14,10 @@ src, out_dir, NAME = os.path.abspath(argv[0]), os.path.abspath(argv[1]), argv[2]
 HEIGHT = float(argv[3])
 WEAPONS = [w for w in argv[4].split(",") if w and w != "none"]
 preview = os.path.abspath(argv[5]) if len(argv) > 5 else None
+# 주술 족장 VARCO 지팡이 (prop=…@staff): 있으면 직접 만든 chiefstaff 메시는 빼고 동작 · StaffTip만 써요.
+#   길이(m) · 손에 쥐는 자리(아래에서 비율, 가죽 감개 가운데) · 쥔 축 둘레로 돌리는 각 (해골 얼굴이 정면을 보게) · 줄일 면 수
+STAFF_PROP = any(w.startswith("prop=") and w.endswith("@staff") for w in argv[4].split(","))
+STAFF_LEN, STAFF_GRIP, STAFF_ROLL, STAFF_FACES = 1.6, 0.6, 0.0, 8000
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.fbx(filepath=src)
@@ -230,6 +234,64 @@ for w in WEAPONS:
                 box(bm, head - a * 0.1 + t * 0.07 * k + e * 0.1, e, t, 0.16, 0.02, 0.02)
             box(bm, g - a * 0.36, a, e, 0.06, 0.045, 0.045)                  # 밑동 쇠
         make(f"{NAME}_Weapon_skullstaff", "RightHand", build)
+    elif w == "chiefstaff" and not STAFF_PROP:
+        # 주술 족장 지팡이 (플레이테스트 11-30: 철퇴 → 주술 지팡이): 키만 한 옹이 진 나무 지팡이 끝에 뿔 달린 해골,
+        #   해골 아래 붉은 깃털 셋 · 그 아래 끈에 매단 뼈 장식 둘, 손잡이 가죽 감개, 밑동 쇠.
+        #   부위 색은 Unity가 손에서 잰 거리와 대에서 떨어진 거리로 칠해요 (PrototypeSceneBuilder.InkWeaponColor "chiefstaff")
+        #   해골 가운데에 뼈 StaffTip(오른손 자식, 변형 없음)을 심어요 — 게임이 주문 빛 · 해골 눈빛을 여기에 달아요
+        g = grip_of("Right")
+        axis = Vector((0, -1, -0.15)).normalized()
+        side = Vector((0, 0, -1)); side = (side - axis * side.dot(axis)).normalized()
+
+        def build(bm, g=g, a=axis, e=side):
+            t = a.cross(e).normalized()
+            for k in range(9):                                              # 옹이 진 대 (마디마다 조금씩 꺾여요)
+                c = g + a * (-0.5 + k * 0.155) + e * 0.008 * math.sin(k * 1.9) + t * 0.008 * math.cos(k * 1.3)
+                box(bm, c, a, e, 0.17, 0.042, 0.042)
+                if k in (2, 6):
+                    box(bm, c + a * 0.05, a, e, 0.035, 0.06, 0.06)          # 옹이
+            box(bm, g + a * 0.03, a, e, 0.17, 0.056, 0.056)                  # 가죽 감개
+            box(bm, g - a * 0.56, a, e, 0.08, 0.052, 0.052)                  # 밑동 쇠
+            head = g + a * 0.92
+            ret = bmesh.ops.create_uvsphere(bm, u_segments=12, v_segments=8, radius=1.0)   # 해골 머리 (위아래로 조금 긴 고블린 해골)
+            for v in ret["verts"]:
+                p = v.co.copy()
+                v.co = head + a * (p.z * 0.11) + e * (p.x * 0.095) + t * (p.y * 0.1)
+            box(bm, head - a * 0.05 + e * 0.075, e, t, 0.05, 0.1, 0.06)       # 턱
+            for s in (-1, 1):                                               # 뿔: 해골 옆에서 밖으로 휘어 위로
+                prev = head + a * 0.03 + t * 0.09 * s
+                for k in range(1, 5):
+                    u = k / 4
+                    nxt = head + a * (0.03 + 0.17 * u * u) + t * s * (0.09 + 0.11 * u) - e * 0.02 * u
+                    d = nxt - prev; L = d.length; d.normalize()
+                    w = 0.04 * (1 - u * 0.7)
+                    box(bm, (prev + nxt) / 2, d, e, L * 1.15, w, w)
+                    prev = nxt
+            for n in range(3):                                              # 깃털 셋: 해골 아래에서 대를 따라 늘어져요
+                ang = n * 2.1 + 0.4
+                d = (e * math.cos(ang) + t * math.sin(ang)).normalized()
+                base = g + a * 0.8 + d * 0.045
+                tip = base - a * 0.24 + d * 0.06
+                along = (tip - base).normalized()
+                box(bm, (base + tip) / 2, along, along.cross(d).normalized(), 0.25, 0.055, 0.01)   # 깃 (납작한 판, 바깥을 봐요)
+            for s in (-1, 1):                                               # 끈에 매단 뼈 장식 둘
+                d = (e * 0.5 + t * 0.85 * s).normalized()
+                top = g + a * 0.6 + d * 0.035
+                box(bm, top - a * 0.04 + d * 0.01, a, e, 0.08, 0.008, 0.008)     # 끈
+                bone_c = top - a * 0.13 + d * 0.025
+                box(bm, bone_c, a, e, 0.1, 0.018, 0.018)
+                for end in (-1, 1):
+                    box(bm, bone_c + a * 0.05 * end, e, t, 0.03, 0.035, 0.022)   # 뼈 마디
+        make(f"{NAME}_Weapon_chiefstaff", "RightHand", build)
+        bpy.context.view_layer.objects.active = rig
+        bpy.ops.object.mode_set(mode='EDIT')
+        tip_bone = rig.data.edit_bones.new("StaffTip")
+        tip_bone.head = g + axis * 0.92
+        tip_bone.tail = g + axis * 1.02
+        tip_bone.parent = rig.data.edit_bones["RightHand"]
+        tip_bone.use_deform = False
+        bpy.ops.object.mode_set(mode='OBJECT')
+        B = rig.data.bones
     elif w == "broom":
         # 싸리비 (마을 주민): 긴 대 끝에 묶은 싸리 다발
         g = grip_of("Right")
@@ -499,11 +561,11 @@ EXTRAS = set(WEAPONS)
 mw = rig.matrix_world
 
 
-def import_prop(path):
+def import_prop(path, drop_box=False):
     before = set(bpy.data.objects)
     bpy.ops.import_scene.gltf(filepath=path)
     new = [o for o in bpy.data.objects if o not in before]
-    meshes = [o for o in new if o.type == 'MESH']
+    meshes = [o for o in new if o.type == 'MESH' and not (drop_box and len(o.data.vertices) <= 8)]   # drop_box: 같이 들어온 8점 상자(Cube)는 빼요
     bpy.ops.object.select_all(action='DESELECT')
     for o in meshes:
         o.select_set(True)
@@ -664,7 +726,7 @@ horn_prop = None
 for spec in PROPS:
     path, mount = spec[5:].split("@")
     key = os.path.splitext(os.path.basename(path))[0].replace("Prop_", "")
-    o = import_prop(os.path.abspath(path))
+    o = import_prop(os.path.abspath(path), drop_box=mount == "staff")
     if mount == "shield":
         # 플레이테스트 10차: 방패를 아래팔 앞면(-Y)에 대면, 팔을 앞으로 드는 자세(대기·공격)에서 팔뚝이 방패 앞면을 가로질러 꽂혀 보였어요.
         #   → 방패는 아래팔 바깥쪽(+X, 몸에서 먼 쪽)에 끈으로 묶은 것처럼, 면이 바깥(+X)을 보게 대고 팔에서 5cm 띄워요
@@ -737,6 +799,40 @@ for spec in PROPS:
     elif mount == "horn":
         long_to(o, 1); scale_to(o, 0.6)
         horn_prop = (o, key)
+    elif mount == "staff":
+        # 주술 족장 VARCO 지팡이 (11-30, chiefstaff 대신): 직접 만든 chiefstaff와 같은 축(BLADE_REST)으로 오른손에 쥐어요 — 동작 자세가 그대로 맞아요.
+        #   해골(넓은 끝)이 위, 가죽 감개(아래에서 STAFF_GRIP)를 손에. 해골 가운데에 뼈 StaffTip (게임의 주문 빛 자리)
+        #   VARCO 메시는 50만 면이라 STAFF_FACES로 줄여요
+        dec = o.modifiers.new("Decimate", 'DECIMATE'); dec.ratio = min(1.0, STAFF_FACES / max(1, len(o.data.polygons)))
+        bpy.context.view_layer.objects.active = o
+        bpy.ops.object.modifier_apply(modifier=dec.name)
+        print("ENEMY staff faces", len(o.data.polygons))
+        long_to(o, 2); scale_to(o, STAFF_LEN)
+        lo_, hi_ = bbox(o)
+        span = hi_.z - lo_.z
+        def width(sel):
+            return max((math.hypot(v.co.x, v.co.y) for v in o.data.vertices if sel(v.co.z)), default=0)
+        if width(lambda z: z < lo_.z + span * 0.15) > width(lambda z: z > hi_.z - span * 0.15):   # 해골이 아래면 뒤집어요
+            for v in o.data.vertices:
+                v.co.z = -v.co.z; v.co.x = -v.co.x
+        lo_, hi_ = bbox(o)
+        g = grip_of("Right")
+        axis = Vector((0, -1, -0.15)).normalized()
+        turn = Vector((0, 0, 1)).rotation_difference(axis).to_matrix().to_4x4() @ Matrix.Rotation(math.radians(STAFF_ROLL), 4, 'Z')
+        grip_z = lo_.z + span * STAFF_GRIP
+        for v in o.data.vertices:
+            v.co = turn @ (v.co - Vector((0, 0, grip_z))) + g
+        bind(o, "RightHand", f"{NAME}_Prop_{key}", key)
+        skull = (hi_.z - grip_z) - 0.1
+        bpy.context.view_layer.objects.active = rig
+        bpy.ops.object.mode_set(mode='EDIT')
+        tip_bone = rig.data.edit_bones.new("StaffTip")
+        tip_bone.head = g + axis * skull
+        tip_bone.tail = g + axis * (skull + 0.1)
+        tip_bone.parent = rig.data.edit_bones["RightHand"]
+        tip_bone.use_deform = False
+        bpy.ops.object.mode_set(mode='OBJECT')
+        B = rig.data.bones
 
 # 직접 그린 장식 (붉은 천은 이름에 Red → Unity가 붉은 수묵 재질을 입혀요)
 if "banner" in EXTRAS:   # 나팔수: 등에 꽂은 신호 깃발
@@ -1236,7 +1332,7 @@ if "playeranim" in EXTRAS or "sweep" in EXTRAS:
             point_blade(Vector((0, -0.2, 1)), wrist_bend=90)                 # 작살·깃대는 세워 들고 걸어요
         if "anchor" in WEAPONS or "meteor" in WEAPONS:
             point_blade(Vector((0, 0.25, -1)), wrist_bend=90)                # 쇠닻은 아래로 늘어뜨려 끌어요
-        if "khakkhara" in WEAPONS or "skullstaff" in WEAPONS:
+        if "khakkhara" in WEAPONS or "skullstaff" in WEAPONS or "chiefstaff" in WEAPONS:
             point_blade(Vector((0, -0.15, 1)), wrist_bend=90)                 # 선장은 세워 들고 걸어요
         if "prayer" in EXTRAS:
             prayer_arms()                                                    # 석상 나한: 걸을 때도 합장
@@ -3366,17 +3462,61 @@ if "bossv2" in EXTRAS and NAME in ("IronFist", "GoblinChief", "Ogre", "DeathKnig
             else:
                 arm("Right", sr + Vector((0.12, -1, 0.02)).normalized() * REACH, Vector((-0.5, 0, -1)))
                 arm("Left", sl + Vector((0.05, 0.2, -0.35)), Vector((1, 0.4, -0.3)))
-        elif stage in ("m_wind", "m_mid", "m_end"):   # 고블린 족장 철퇴 휘돌리기 (220°)
-            twist, wrist, blade = {
-                "m_wind": (-70, Vector((-0.6, 0.6, 0.1)), Vector((-0.3, 1, 0.3))),
-                "m_mid": (10, Vector((-0.15, -0.95, 0.0)), Vector((-0.1, -1, 0.1))),
-                "m_end": (80, Vector((0.8, 0.2, -0.05)), Vector((1, 0.4, 0))),
-            }[stage]
-            lower_hips(-0.25, {"Left": FEET["Left"] + Vector((0, -0.3, 0)), "Right": FEET["Right"] + Vector((0, 0.15, 0))}, dy=-0.05)
-            bend("Spine", UP, twist * 0.6); bend("Spine1", UP, twist * 0.4)
-            sr = pb["RightArm"].head.copy()
-            arm("Right", sr + wrist.normalized() * REACH * 0.9, Vector((-1, 0.3, -0.3))); point_blade(blade, wrist_bend=80)
-            sl = pb["LeftArm"].head.copy(); arm("Left", sl + Vector((0.45, 0.1, -0.2)), Vector((1, 0.3, 0)))
+        elif isinstance(stage, float) or stage in ("c_gather", "c_cast", "b_cloak", "b_rise", "k_raise", "k_point", "s_slam"):
+            # 주술 족장 (플레이테스트 11-30: 철퇴 → 주술 지팡이). 지팡이 끝(해골) = point_blade 방향
+            #   c_gather → c_cast: 저주 화염구 = 지팡이를 뒤로 세우고 왼손에 기운을 모았다가(예고) 한 발 내디디며 왼 손바닥을 앞으로 내밀고 지팡이도 앞으로
+            #   b_cloak → b_rise: 연기 순간이동 = 웅크려 왼팔로 얼굴을 가렸다가(예고) 나타난 자리에서 지팡이를 짚고 일어서며 왼팔을 펼쳐요
+            #   k_raise → k_point: 저주 연쇄 = 지팡이를 머리 위로 들었다가(예고) 해골로 앞 땅을 겨눠 찍듯 내밀어요
+            #   (숫자) 대마법진 주문 = 두 팔을 들고 지팡이를 높이 세운 채 몸을 흔들며 외워요 (예고 2초 동안 되풀이) → s_slam 지팡이 밑동을 앞 땅에 쾅
+            if isinstance(stage, float):
+                w = math.sin(stage * 2 * math.pi)
+                lower_hips(-0.06 + 0.03 * w, FEET, dy=0.02)
+                bend("Spine", XA, -10 + 4 * w); bend("Spine", UP, 8 * math.cos(stage * 2 * math.pi)); bend("Neck", XA, -18)
+                sl, sr = pb["LeftArm"].head.copy(), pb["RightArm"].head.copy()
+                arm("Right", sr + Vector((-0.12, -0.25, 0.55 + 0.05 * w)), Vector((-1, 0.3, 0))); point_blade(Vector((0.12 * w, -0.25, 1)), wrist_bend=90)
+                arm("Left", sl + Vector((0.4, -0.35, 0.42 - 0.05 * w)).normalized() * REACH * 0.9, Vector((1, 0.3, 0)))
+            elif stage == "c_gather":
+                lower_hips(-0.18, {"Left": FEET["Left"] + Vector((0, -0.12, 0)), "Right": FEET["Right"] + Vector((0, 0.12, 0))}, dy=0.06)
+                bend("Spine", XA, 6); bend("Spine", UP, -22)
+                sl, sr = pb["LeftArm"].head.copy(), pb["RightArm"].head.copy()
+                arm("Right", sr + Vector((-0.25, 0.1, 0.2)), Vector((-1, 0.3, -0.2))); point_blade(Vector((-0.1, 0.35, 1)), wrist_bend=90)
+                arm("Left", sl + Vector((0.12, 0.25, -0.32)), Vector((1, 0.3, -0.5)))
+            elif stage == "c_cast":
+                lower_hips(-0.2, {"Left": FEET["Left"] + Vector((0, -0.42, 0)), "Right": FEET["Right"] + Vector((0, 0.15, 0))}, dy=-0.18)
+                bend("Spine", XA, 16); bend("Spine", UP, 18)
+                sl, sr = pb["LeftArm"].head.copy(), pb["RightArm"].head.copy()
+                arm("Left", sl + Vector((-0.08, -1, 0.06)).normalized() * REACH, Vector((1, 0.3, -0.5)))
+                arm("Right", sr + Vector((-0.15, -0.55, 0.1)), Vector((-1, 0.3, -0.3))); point_blade(Vector((0, -1, 0.7)), wrist_bend=90)
+            elif stage == "b_cloak":
+                lower_hips(-0.36, FEET, dy=0.06)
+                bend("Spine", XA, 26); bend("Neck", XA, 10)
+                sl, sr = pb["LeftArm"].head.copy(), pb["RightArm"].head.copy()
+                arm("Right", sr + Vector((0.05, -0.35, -0.22)), Vector((-1, 0.3, -0.3))); point_blade(Vector((1, -0.3, 0.35)), wrist_bend=90)
+                arm("Left", sl + Vector((-0.28, -0.3, 0.3)), Vector((1, -0.2, -0.3)))
+            elif stage == "b_rise":
+                lower_hips(-0.04, FEET, dy=0.0)
+                bend("Spine", XA, -8)
+                sl, sr = pb["LeftArm"].head.copy(), pb["RightArm"].head.copy()
+                arm("Right", sr + Vector((-0.2, -0.22, -0.3)), Vector((-1, 0.3, -0.3))); point_blade(Vector((0, -0.12, 1)), wrist_bend=90)
+                arm("Left", sl + Vector((0.65, -0.3, 0.12)).normalized() * REACH, Vector((1, 0.3, -0.3)))
+            elif stage == "k_raise":
+                lower_hips(-0.08, FEET, dy=0.05)
+                bend("Spine", XA, -12); bend("Neck", XA, -12)
+                sl, sr = pb["LeftArm"].head.copy(), pb["RightArm"].head.copy()
+                arm("Right", sr + Vector((-0.1, -0.05, 0.62)), Vector((-1, 0.3, 0))); point_blade(Vector((0, 0.3, 1)), wrist_bend=90)
+                arm("Left", sl + Vector((0.2, -0.55, -0.15)), Vector((1, 0.3, -0.5)))
+            elif stage == "k_point":
+                lower_hips(-0.26, {"Left": FEET["Left"] + Vector((0, -0.38, 0)), "Right": FEET["Right"] + Vector((0, 0.15, 0))}, dy=-0.2)
+                bend("Spine", XA, 22)
+                sl, sr = pb["LeftArm"].head.copy(), pb["RightArm"].head.copy()
+                arm("Right", sr + Vector((-0.02, -0.95, -0.12)).normalized() * REACH, Vector((-1, 0.3, -0.5))); point_blade(Vector((0, -1, -0.45)), wrist_bend=90)
+                arm("Left", sl + Vector((0.35, -0.25, 0.35)), Vector((1, 0.3, 0)))
+            else:   # s_slam
+                lower_hips(-0.34, {"Left": FEET["Left"] + Vector((0, -0.3, 0)), "Right": FEET["Right"] + Vector((0, 0.1, 0))}, dy=-0.12)
+                bend("Spine", XA, 24)
+                sl, sr = pb["LeftArm"].head.copy(), pb["RightArm"].head.copy()
+                arm("Right", sr + Vector((-0.05, -0.5, -0.25)), Vector((-1, 0.3, -0.3))); point_blade(Vector((0, -0.1, 1)), wrist_bend=90)
+                g, d = blade_now(); arm("Left", g + d * 0.16, Vector((1, 0.3, 0)))
         elif stage in ("j_crouch", "j_air", "j_smash"):   # 점프 내려찍기 (족장·오우거 큰 도약 착지도)
             if stage == "j_crouch":
                 lower_hips(-0.4, FEET, dy=0.08); bend("Spine", XA, 22)
@@ -3391,13 +3531,6 @@ if "bossv2" in EXTRAS and NAME in ("IronFist", "GoblinChief", "Ogre", "DeathKnig
             grip = grip - mid + (sl + sr) / 2
             arm("Right", grip, Vector((-1, 0.3, 0))); point_blade(blade, wrist_bend=90)
             g, d = blade_now(); arm("Left", g - d * 0.14, Vector((1, 0.3, 0)))
-        elif stage in ("t_low", "t_toss"):   # 덫 던지기: 밑으로 흩뿌려요
-            low = stage == "t_low"
-            lower_hips(-0.3 if low else -0.18, {"Left": FEET["Left"] + Vector((0, -0.3, 0)), "Right": FEET["Right"] + Vector((0, 0.1, 0))}, dy=0.0)
-            bend("Spine", XA, 25 if low else 5); bend("Spine", UP, -30 if low else 25)
-            sl, sr = pb["LeftArm"].head.copy(), pb["RightArm"].head.copy()
-            arm("Left", sl + (Vector((0.3, 0.2, -0.55)) if low else Vector((-0.3, -0.9, 0.2)).normalized() * REACH), Vector((1, 0.3, -0.5)))
-            arm("Right", sr + Vector((-0.2, 0.2, -0.45)), Vector((-1, 0.3, -0.3))); point_blade(Vector((0, 0.3, -1)), wrist_bend=80)
         elif stage in ("o_up", "o_smash"):   # 오우거 머리 위 내려찍기
             up = stage == "o_up"
             lower_hips(-0.06 if up else -0.35, {"Left": FEET["Left"] + Vector((0, -0.0 if up else -0.35, 0)), "Right": FEET["Right"]}, dy=0.08 if up else -0.2)
@@ -3484,9 +3617,12 @@ if "bossv2" in EXTRAS and NAME in ("IronFist", "GoblinChief", "Ogre", "DeathKnig
         b3("GrabThrow", [(0, "g_reach"), (6, "g_reach"), (12, "g_lift"), (18, "g_lift"), (22, "g_throw"), (30, "g_throw"), (38, "idle")])
         b3("FistWave", [(0, "w_pull"), (8, "w_pull"), (11, "w_punch"), (20, "w_punch"), (28, "idle")])
     elif NAME == "GoblinChief":
-        b3("MaceSpin", [(0, "m_wind"), (6, "m_wind"), (9, "m_mid"), (13, "m_end"), (20, "m_end"), (28, "idle")])
-        b3("JumpSmash", [(0, "j_crouch"), (6, "j_crouch"), (10, "j_air"), (14, "j_smash"), (24, "j_smash"), (32, "idle")])
-        b3("TrapThrow", [(0, "t_low"), (6, "t_low"), (10, "t_toss"), (18, "t_toss"), (26, "idle")])
+        # 주술 족장 (InkEnemyAnimator 기본 방식: 예고 동안 첫 프레임, 판정에서 재생 · 대마법진은 예고 동안 SigilChant를 되풀이)
+        b3("FireCast", [(0, "c_gather"), (4, "c_cast"), (14, "c_cast"), (24, "idle")])
+        b3("SmokeBlink", [(0, "b_cloak"), (4, "b_rise"), (12, "b_rise"), (20, "idle")])
+        b3("CurseCast", [(0, "k_raise"), (4, "k_point"), (16, "k_point"), (26, "idle")])
+        b3("SigilChant", [(f, f / 32) for f in range(0, 33, 4)])
+        b3("SigilSlam", [(0, 0.0), (3, "s_slam"), (14, "s_slam"), (24, "idle")])
     elif NAME == "Ogre":
         b3("OverheadSmash", [(0, "o_up"), (8, "o_up"), (12, "o_smash"), (22, "o_smash"), (32, "idle")])
         b3("BigLeap", [(0, "j_crouch"), (10, "j_crouch"), (16, "j_air"), (22, "j_smash"), (34, "j_smash"), (42, "idle")])

@@ -52,14 +52,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: GoblinChief_Ink
       objectReference: {fileID: 0}
-    - target: {fileID: 3618690664612885902, guid: c9c9f99b92b5d734e8fe2a06efead081, type: 3}
-      propertyPath: m_Mesh
-      value: 
-      objectReference: {fileID: 4300000, guid: 0ac76a54b14d562409279a25dfba8f5a, type: 2}
-    - target: {fileID: 3618690664612885902, guid: c9c9f99b92b5d734e8fe2a06efead081, type: 3}
+    - target: {fileID: 5261701107743989747, guid: c9c9f99b92b5d734e8fe2a06efead081, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
-      objectReference: {fileID: 2100000, guid: 9c0391e2c72bb5140b973f443df875da, type: 2}
+      objectReference: {fileID: 2100000, guid: 4c14fff082c1dfd41aa28a6d2c0c125b, type: 2}
     - target: {fileID: 5866666021909216657, guid: c9c9f99b92b5d734e8fe2a06efead081, type: 3}
       propertyPath: m_Controller
       value: 

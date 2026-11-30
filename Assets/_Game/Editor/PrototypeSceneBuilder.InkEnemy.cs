@@ -148,7 +148,7 @@ namespace AThousandDawns.EditorTools
         };
 
         // 모델 고유 동작 중 반복하는 것
-        static readonly HashSet<string> LoopingOwnClips = new HashSet<string> { "ChargeRun", "ShoulderRun", "Idle", "Run", "Chant", "Rain", "Drag", "Whirl", "Captive" };
+        static readonly HashSet<string> LoopingOwnClips = new HashSet<string> { "ChargeRun", "ShoulderRun", "Idle", "Run", "Chant", "Rain", "Drag", "Whirl", "Captive", "SigilChant" };
 
         // 고유 동작만 쓰는 적 (Generic으로 가져와요)
         static readonly HashSet<string> GenericRigs = new HashSet<string> { "Nokrim", "Qingzhu", "IronFist", "Boar", "Hound", "Snake", "Wraith", "Arhat", "Moktak", "Monk", "Lantern", "Hyegwang", "BloodBuddha", "Pirate", "Harpooner", "Anchor", "Rattan", "WaterGhost", "FlagBearer", "Takrang", "IronDragon", "Cultist", "BloodArcher", "BloodShaman", "DemonGuard", "BloodBomber", "BloodShadow", "HeavenlyDemon", "CaptiveHero", "Slime", "Goblin", "GoblinArcher", "GoblinRogue", "GoblinShaman", "Orc", "Skeleton", "Imp", "GoblinChief", "Ogre", "DarkElf", "DeathKnight", "Harpy", "Werewolf", "Gargoyle" };   // 동물은 뼈를 직접 심어(prepare_animal.py) 사람 뼈대가 아니에요
@@ -264,14 +264,17 @@ namespace AThousandDawns.EditorTools
             // 고블린 단검꾼: 단검 던지기 · 고블린 궁수: 곡사 (하늘로 겨눠 높이 쏘기). 둘 다 예고(0.5초) 동안 그대로 재생해 15f에 놓아요
             ["GoblinRogue"] = new[] { new MoveSpec { attack = "단검 던지기", state = "DaggerThrow", clips = new[] { "DaggerThrow" }, mode = MoveMode.Play } },
             ["GoblinArcher"] = new[] { new MoveSpec { attack = "곡사", state = "LobShot", clips = new[] { "LobShot" }, mode = MoveMode.Play } },
-            // 고블린 족장 (판타지 고수, 철권 마웅과 같은 규칙): 철퇴 2연타 · 내려찍기 · 돌진. 2페이즈 전환(함성)은 Roar (InkEnemyAnimator가 IsTransitioning을 보고)
-            //   패턴 개편: 철퇴 휘돌리기(220° 크게 한 번) · 점프 덮치기(멀 때 뛰어 내려찍기) · 덫 던지기(신호 TrapThrown → 흩뿌리는 손짓) · 함성은 Roar
+            // 고블린 족장 → 주술 족장 (플레이테스트 11-30, 주술 지팡이): 2페이즈 전환은 Roar (InkEnemyAnimator가 IsTransitioning을 보고)
+            //   저주 화염구 = 기운을 모았다가(예고) 왼 손바닥 · 지팡이를 앞으로 · 연기 순간이동 = 웅크려 얼굴을 가렸다가 나타나며 일어서요
+            //   저주 연쇄 = 지팡이를 들었다가 해골로 앞 땅을 겨눠요 · 대마법진 = 예고 2초 동안 지팡이를 높이 들고 흔들며 외우다가(SigilChant) 밑동을 땅에 쾅
             ["GoblinChief"] = new[]
             {
                 new MoveSpec { state = "Defeat", clips = new[] { "Defeat" }, mode = MoveMode.Run },
-                new MoveSpec { attack = "철퇴 휘돌리기", state = "MaceSpin", clips = new[] { "MaceSpin" } },
-                new MoveSpec { attack = "점프 덮치기", state = "JumpSmash", clips = new[] { "JumpSmash" } },
-                new MoveSpec { state = "TrapThrow", clips = new[] { "TrapThrow" }, mode = MoveMode.Play },
+                new MoveSpec { attack = "저주 화염구", state = "FireCast", clips = new[] { "FireCast" } },
+                new MoveSpec { attack = "연기 순간이동", state = "SmokeBlink", clips = new[] { "SmokeBlink" } },
+                new MoveSpec { attack = "저주 연쇄", state = "CurseCast", clips = new[] { "CurseCast" } },
+                new MoveSpec { state = "SigilChant", clips = new[] { "SigilChant" }, mode = MoveMode.Run },
+                new MoveSpec { attack = "대마법진", state = "SigilSlam", clips = new[] { "SigilSlam" }, mode = MoveMode.Play, ready = "SigilChant" },
             },
             // 오우거 (판타지 보스, 패턴 개편): 몽둥이 내려찍기(머리 위에서 한 번 무겁게) · 땅울림 도약(크게 뛰어 착지) · 바위 던지기(Volley) · 분노(신호 Enraged → 포효)
             ["Ogre"] = new[]

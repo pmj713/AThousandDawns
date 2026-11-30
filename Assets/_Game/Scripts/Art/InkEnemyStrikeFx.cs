@@ -348,14 +348,16 @@ namespace AThousandDawns.Art
         {
             var h = Host();
             at.y = 0f;
-            h.Ring(at, radius * RingScale, 0.45f, new Color(1f, 0.55f, 0.2f, 0.9f));
-            InkParticles.Burst(at + Vector3.up * 0.5f, 22, new Color(1f, 0.85f, 0.4f, 1f), new Color(1f, 0.3f, 0.05f, 0.5f), radius * 2.4f, 0.3f, 0.6f, -0.4f);
+            // 주술 족장 저주 화염구 (Owner가 족장): 보랏빛 고리 · 녹색과 보라 불꽃
+            bool cursed = ball != null && ball.Owner != null && ball.Owner.GetComponentInParent<GoblinChiefBrain>() != null;
+            h.Ring(at, radius * RingScale, 0.45f, cursed ? new Color(0.65f, 0.35f, 1f, 0.9f) : new Color(1f, 0.55f, 0.2f, 0.9f));
+            InkParticles.Burst(at + Vector3.up * 0.5f, 22, cursed ? new Color(0.75f, 1f, 0.55f, 1f) : new Color(1f, 0.85f, 0.4f, 1f), cursed ? new Color(0.55f, 0.2f, 1f, 0.5f) : new Color(1f, 0.3f, 0.05f, 0.5f), radius * 2.4f, 0.3f, 0.6f, -0.4f);
             InkParticles.Burst(at + Vector3.up * 0.7f, 10, new Color(0.3f, 0.25f, 0.22f, 0.7f), new Color(0.2f, 0.18f, 0.16f, 0f), radius, 0.6f, 0.9f, -0.5f); // 그을음
             var flash = new GameObject("Imp Blast Light").AddComponent<Light>();
             flash.transform.SetParent(h.transform, false);
             flash.transform.position = at + Vector3.up;
             flash.type = LightType.Point;
-            flash.color = new Color(1f, 0.5f, 0.2f);
+            flash.color = cursed ? new Color(0.6f, 0.35f, 1f) : new Color(1f, 0.5f, 0.2f);
             flash.range = radius * 4f;
             flash.shadows = LightShadows.None;
             float t = 0f;

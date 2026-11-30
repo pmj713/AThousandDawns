@@ -11,11 +11,11 @@ namespace AThousandDawns.Art
     //     떠날 자리에서 내려찍을 자리까지 포물선으로 그어지며 그림자가 바닥을 따라가요. 착지 폭발은 InkBurstFx(Slam).
     //     보스 색: 녹림왕 금빛 · 혈불 진홍 · 철룡 하늘빛 · 천마 보랏빛 진홍 · 오우거 흙빛 주황.
     //     고수(약한 판)도 같은 신호: 청죽객 초록 · 철권 마웅 바람빛 · 혜광 금빛 · 탁랑객 물빛 · 혈영검마 핏빛 · 고블린 족장 초록.
-    //   족장 함성 (GoblinChiefBrain.WarCry): 붉은 음파 고리 세 겹이 퍼지고, 그 순간 새로 나온 고블린 발밑마다 녹갈색 연기가 피어올라요.
     //   오우거 바위 던지기 (OgreBrain.RockThrown): 그 순간 새로 뜬 바위 예고 원("Telegraph")마다 바위가 오우거 손에서 포물선으로 날아가 떨어져요
     //     (0.8초). 떨어지는 흙먼지·파편은 InkBurstFx(Quake).
     //   돌진 (AttackName이 돌진·분노 돌진이고 빠르게 움직이는 동안): 흙먼지 꼬리 (오우거는 붉은 김도 같이).
-    //   2페이즈 (IMasterBrain.Phase 2): 오우거·족장 몸에서 붉은 분노 기운이 피어올라요. 전환하는 순간(IsTransitioning) 붉은 기운이 확 터져요.
+    //   2페이즈 (IMasterBrain.Phase 2): 오우거 몸에서 붉은 분노 기운이 피어올라요. 전환하는 순간(IsTransitioning) 붉은 기운이 확 터져요.
+    //     주술 족장은 보랏빛 저주 기운에 녹색 불티 (주문 이펙트는 InkBossPatternFx.Chief).
     //   데스나이트 (DeathKnightBrain): 망령마 돌격 = 청록 유령불 말발굽 자국 · 저주 검기(CurseWave) = 둘레 청록 유령불 (검기는 InkProjectiles 초승달)
     //     죽은 자의 부름(Raise) = 청록 룬 원 + 새 스켈레톤마다 무덤 흙 · 유령불 · 저주 내려찍기(가까운 Quake) = 청록 룬 금 · 분노 기운과 전환도 청록.
     // 그림: TempleFx/Rock, PouchFx/Ring.
@@ -40,8 +40,6 @@ namespace AThousandDawns.Art
         {
             EnemyBrain.BossLeapStarted -= OnLeap;
             EnemyBrain.BossLeapStarted += OnLeap;
-            GoblinChiefBrain.WarCry -= OnWarCry;
-            GoblinChiefBrain.WarCry += OnWarCry;
             OgreBrain.RockThrown -= OnRockThrown;
             OgreBrain.RockThrown += OnRockThrown;
             DeathKnightBrain.CurseWave -= OnCurseWave;
@@ -65,7 +63,6 @@ namespace AThousandDawns.Art
         }
 
         static void OnLeap(EnemyBrain boss, Vector3 from, Vector3 to) { if (boss != null) Host().Leap(boss, from, to); }
-        static void OnWarCry(GoblinChiefBrain chief) { if (chief != null) Host().WarCry(chief); }
         static void OnRockThrown(OgreBrain ogre) { if (ogre != null) { var h = Host(); h._thrower = ogre; h._throwWindow = 0.25f; } }
 
         void OnDestroy() { if (_host == this) _host = null; }
@@ -148,43 +145,25 @@ namespace AThousandDawns.Art
             });
         }
 
-        // ── 족장 함성: 붉은 음파 고리 + 불려 나온 고블린 연기
-
-        void WarCry(GoblinChiefBrain chief)
-        {
-            Vector3 at = chief.transform.position;
-            for (int i = 0; i < 3; i++) Ring(_ring, at, 6f, 0.7f, new Color(1f, 0.2f, 0.12f, 0.9f), 0.03f, i * 0.15f);
-            _known.Clear();
-            if (_director != null && _director.Enemies != null) foreach (var e in _director.Enemies) if (e != null) _known.Add(e);
-            _cryWindow = 0.3f;
-            _raising = false;
-        }
-
+        // ── 데스나이트 부름 뒤 새로 나온 적
         void WatchSummons(float dt)
         {
             if (_cryWindow <= 0f) return;
             _cryWindow -= dt;
             if (_director == null || _director.Enemies == null) return;
             foreach (var e in _director.Enemies)
-                if (e != null && _known.Add(e)) // 함성 · 부름 뒤 새로 나온 적
+                if (e != null && _known.Add(e)) // 데스나이트 부름: 무덤 흙이 튀고 청록 유령불이 일어나요
                 {
                     var p = e.transform.position;
-                    if (_raising) // 데스나이트 부름: 무덤 흙이 튀고 청록 유령불이 일어나요
-                    {
-                        InkParticles.Burst(p + Vector3.up * 0.2f, 14, new Color(0.55f, 0.45f, 0.35f, 1f), new Color(0.35f, 0.28f, 0.22f, 0.5f), 2.2f, 0.12f, 0.6f, 1.6f);
-                        InkParticles.Burst(p + Vector3.up * 0.4f, 12, new Color(0.55f, 1f, 0.9f, 0.9f), new Color(0.1f, 0.5f, 0.45f, 0f), 0.8f, 0.45f, 1f, -1.4f);
-                        Ring(_ring, p, 1.6f, 0.4f, new Color(0.3f, 1f, 0.85f, 0.9f), 0.028f, 0f);
-                        continue;
-                    }
-                    InkParticles.Burst(p + Vector3.up * 0.4f, 16, new Color(0.6f, 0.7f, 0.35f, 0.9f), new Color(0.45f, 0.35f, 0.25f, 0.4f), 1.8f, 0.6f, 0.9f, -0.4f);
-                    Ring(_ring, p, 1.6f, 0.35f, new Color(0.55f, 0.85f, 0.3f, 0.8f), 0.028f, 0f);
+                    InkParticles.Burst(p + Vector3.up * 0.2f, 14, new Color(0.55f, 0.45f, 0.35f, 1f), new Color(0.35f, 0.28f, 0.22f, 0.5f), 2.2f, 0.12f, 0.6f, 1.6f);
+                    InkParticles.Burst(p + Vector3.up * 0.4f, 12, new Color(0.55f, 1f, 0.9f, 0.9f), new Color(0.1f, 0.5f, 0.45f, 0f), 0.8f, 0.45f, 1f, -1.4f);
+                    Ring(_ring, p, 1.6f, 0.4f, new Color(0.3f, 1f, 0.85f, 0.9f), 0.028f, 0f);
                 }
         }
 
         // ── 데스나이트
 
         static Sprite _hoof, _runeTeal;
-        bool _raising;
 
         static void OnCurseWave(DeathKnightBrain k, Vector3 dir) // 저주 검기를 쏘는 순간: 둘레에 청록 유령불 (검기 셋은 InkProjectiles 초승달)
         {
@@ -202,7 +181,6 @@ namespace AThousandDawns.Art
             h._known.Clear();
             if (h._director != null && h._director.Enemies != null) foreach (var e in h._director.Enemies) if (e != null) h._known.Add(e);
             h._cryWindow = 0.3f;
-            h._raising = true;
         }
 
         // 저주 내려찍기 (BurstKind.Quake, 데스나이트 가까이): 기존 진각 연출 위에 청록 유령불 금이 번져요
@@ -318,6 +296,7 @@ namespace AThousandDawns.Art
                 float speed = dt > 0f ? (p - s.last).magnitude / dt : 0f;
                 bool ogre = e is OgreBrain;
                 bool knight = e is DeathKnightBrain; // 데스나이트: 청록 유령불
+                bool shaman = e is GoblinChiefBrain;  // 주술 족장: 보랏빛 저주 기운
                 string attack = e.AttackName;
                 bool charging = speed > 4f && (attack == "돌진" || attack == "분노 돌진" || attack == "망령마 돌격");
                 s.dust -= dt;
@@ -334,8 +313,9 @@ namespace AThousandDawns.Art
                 {
                     if (info.IsTransitioning && !s.transitioning) // 분노가 터져요
                     {
-                        InkParticles.Burst(p + Vector3.up * 1.2f, 30, knight ? new Color(0.5f, 1f, 0.9f, 1f) : new Color(1f, 0.35f, 0.2f, 1f), knight ? new Color(0.1f, 0.5f, 0.45f, 0.5f) : new Color(0.7f, 0.05f, 0.05f, 0.5f), 4f, 0.5f, 0.8f, -0.5f);
-                        Ring(_ring, p, 5f, 0.6f, knight ? new Color(0.3f, 1f, 0.85f, 1f) : new Color(1f, 0.15f, 0.1f, 1f), 0.03f, 0f);
+                        InkParticles.Burst(p + Vector3.up * 1.2f, 30, knight ? new Color(0.5f, 1f, 0.9f, 1f) : shaman ? new Color(0.75f, 0.45f, 1f, 1f) : new Color(1f, 0.35f, 0.2f, 1f), knight ? new Color(0.1f, 0.5f, 0.45f, 0.5f) : shaman ? new Color(0.3f, 0.1f, 0.5f, 0.5f) : new Color(0.7f, 0.05f, 0.05f, 0.5f), 4f, 0.5f, 0.8f, -0.5f);
+                        if (shaman) InkParticles.Burst(p + Vector3.up * 1.2f, 14, new Color(0.65f, 1f, 0.4f, 1f), new Color(0.3f, 0.7f, 0.15f, 0f), 3f, 0.14f, 0.7f, -0.8f);
+                        Ring(_ring, p, 5f, 0.6f, knight ? new Color(0.3f, 1f, 0.85f, 1f) : shaman ? new Color(0.65f, 0.35f, 1f, 1f) : new Color(1f, 0.15f, 0.1f, 1f), 0.03f, 0f);
                     }
                     s.transitioning = info.IsTransitioning;
                     s.aura -= dt;
@@ -343,7 +323,7 @@ namespace AThousandDawns.Art
                     {
                         s.aura = 0.12f;
                         Vector2 r = UnityEngine.Random.insideUnitCircle * (ogre ? 0.9f : 0.6f);
-                        InkParticles.Burst(p + new Vector3(r.x, 0.6f, r.y), 2, knight ? new Color(0.35f, 1f, 0.85f, 0.7f) : new Color(1f, 0.25f, 0.15f, 0.7f), knight ? new Color(0.1f, 0.4f, 0.35f, 0f) : new Color(0.6f, 0.05f, 0.05f, 0f), 0.4f, ogre ? 0.7f : 0.5f, 0.9f, -1.2f);
+                        InkParticles.Burst(p + new Vector3(r.x, 0.6f, r.y), 2, knight ? new Color(0.35f, 1f, 0.85f, 0.7f) : shaman ? new Color(0.65f, 0.35f, 1f, 0.7f) : new Color(1f, 0.25f, 0.15f, 0.7f), knight ? new Color(0.1f, 0.4f, 0.35f, 0f) : shaman ? new Color(0.25f, 0.6f, 0.1f, 0f) : new Color(0.6f, 0.05f, 0.05f, 0f), 0.4f, ogre ? 0.7f : 0.5f, 0.9f, -1.2f);
                     }
                 }
                 s.last = p;

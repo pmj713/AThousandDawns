@@ -1,0 +1,3 @@
+VARCO 이미지 스튜디오 (2026-11-30, GPT Image 2.5, 4장 중 3번째)
+object: 2ad132cdbebe186608bcbeaaa518e098
+prompt: A goblin shaman's curse magic circle seen perfectly from directly above, flat 2D game VFX texture, exactly centred, perfectly round and radially symmetric with four-fold symmetry, filling the whole square image edge to edge: a crude hand-scratched tribal sigil drawn in glowing violet light lines, an outer thorny jagged ring with small spikes, a band of crude glowing toxic green goblin runes and scratch marks between two rings, four crossed bones as spokes, a slit-pupil cursed eye in the very centre, small dots and tick marks. Glowing lines only, on a pure solid black background, no shading, no perspective, no other objects, no text, no letters.

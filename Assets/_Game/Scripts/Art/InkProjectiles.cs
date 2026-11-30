@@ -78,7 +78,7 @@ namespace AThousandDawns.Art
             visual.SetParent(go.transform, false);
             var s = go.transform.lossyScale;
             visual.localScale = new Vector3(1f / Mathf.Max(0.001f, s.x), 1f / Mathf.Max(0.001f, s.y), 1f / Mathf.Max(0.001f, s.z));
-            if (fireball) { BuildImpBolt(visual); visual.localScale *= 1.6f; }
+            if (fireball) { BuildImpBolt(visual, CursedBall(go)); visual.localScale *= 1.6f; }
             else { BuildGoblinArrow(visual); visual.gameObject.AddComponent<InkFaceVelocity>(); }
         }
 
@@ -115,7 +115,14 @@ namespace AThousandDawns.Art
         // 고블린 궁수 (판타지): 금빛 화살대 · 붉은 유리 촉 · 청록 깃 + 붉은→금빛 빛 꼬리 (수묵과 다른 또렷한 채색)
         // 임프 화염탄 (판타지): 돌아가는 작은 불덩이 + 불길 + 주홍 불꼬리. 사라질 때(맞거나 사거리 끝) 작은 불꽃이 튀어요 (InkImpBolt)
         // (플레이테스트: 문장 그림 + 위로 솟는 불길이 어색) → 빛나는 불덩이 구슬 (흰 노란 속 + 주황 겉불이 일렁여요) + 화면을 향한 가는 불꼬리 + 드문 불티
-        void BuildImpBolt(Transform visual)
+        // 주술 족장 저주 화염구 (ImpFireball.Owner가 족장, 플레이테스트 11-30): 같은 불덩이를 보랏빛 겉불 · 녹색 속 · 보라→녹색 꼬리로
+        static bool CursedBall(GameObject go)
+        {
+            var ball = go.GetComponent<ImpFireball>();
+            return ball != null && ball.Owner != null && ball.Owner.GetComponentInParent<GoblinChiefBrain>() != null;
+        }
+
+        void BuildImpBolt(Transform visual, bool cursed = false)
         {
             var glow = GlowSprite();
             if (glow != null)
@@ -123,11 +130,11 @@ namespace AThousandDawns.Art
                 var pivot = new GameObject("Bolt").transform;
                 pivot.SetParent(visual, false);
                 pivot.gameObject.AddComponent<InkFaceCamera>();
-                Orb(pivot, glow, 0.75f, new Color(1f, 0.38f, 0.08f, 0.85f), 4);   // 겉불
-                Orb(pivot, glow, 0.38f, new Color(1f, 0.92f, 0.6f, 1f), 5);       // 속
+                Orb(pivot, glow, 0.75f, cursed ? new Color(0.6f, 0.25f, 1f, 0.85f) : new Color(1f, 0.38f, 0.08f, 0.85f), 4);   // 겉불
+                Orb(pivot, glow, 0.38f, cursed ? new Color(0.75f, 1f, 0.55f, 1f) : new Color(1f, 0.92f, 0.6f, 1f), 5);       // 속
                 pivot.gameObject.AddComponent<InkFlicker>();
             }
-            InkParticles.Embers(visual, Vector3.zero, 0.08f, 0.6f);
+            if (!cursed) InkParticles.Embers(visual, Vector3.zero, 0.08f, 0.6f);
             var tail = new GameObject("Fire Tail");
             tail.transform.SetParent(visual, false);
             var trail = tail.AddComponent<TrailRenderer>();
@@ -138,13 +145,14 @@ namespace AThousandDawns.Art
             trail.widthMultiplier = 0.32f;
             trail.colorGradient = new Gradient
             {
-                colorKeys = new[] { new GradientColorKey(new Color(1f, 0.85f, 0.4f), 0f), new GradientColorKey(new Color(0.9f, 0.2f, 0.05f), 1f) },
+                colorKeys = cursed ? new[] { new GradientColorKey(new Color(0.7f, 1f, 0.5f), 0f), new GradientColorKey(new Color(0.5f, 0.15f, 0.9f), 1f) }
+                                   : new[] { new GradientColorKey(new Color(1f, 0.85f, 0.4f), 0f), new GradientColorKey(new Color(0.9f, 0.2f, 0.05f), 1f) },
                 alphaKeys = new[] { new GradientAlphaKey(0.9f, 0f), new GradientAlphaKey(0f, 1f) },
             };
             trail.alignment = LineAlignment.View; // 카메라를 향해 (바닥에 눕히면 납작해 보여요)
             trail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             trail.receiveShadows = false;
-            visual.gameObject.AddComponent<InkImpBolt>();
+            visual.gameObject.AddComponent<InkImpBolt>().cursed = cursed;
         }
 
         static void Orb(Transform parent, Sprite glow, float size, Color color, int order)
@@ -191,7 +199,7 @@ namespace AThousandDawns.Art
                     InkParticles.Embers(visual, Vector3.zero, 0.2f, 1.5f);
                     Trail(visual, Vector3.zero, 0.3f, 0.3f, new Color(0.75f, 0.1f, 0.35f, 0.85f)); return true;
                 case EnemyKind.Ogre: Face(visual, "TempleFx/Rock", 0.6f, true); Trail(visual, Vector3.zero, 0.2f, 0.18f, new Color(0.8f, 0.65f, 0.45f, 0.6f)); return true;
-                // 고수 견제 (약한 판, 2발): 청죽객 죽엽비도 · 철권 마웅 권풍 · 혜광 금강 염주 · 탁랑객 물보라 갈고리 · 혈영검마 혈영 비검 · 고블린 족장 투척 도끼
+                // 고수 견제 (약한 판, 2발): 청죽객 죽엽비도 · 철권 마웅 권풍 · 혜광 금강 염주 · 탁랑객 물보라 갈고리 · 혈영검마 혈영 비검
                 case EnemyKind.Qingzhu: Flat(visual, "MasterFx/LeafKnife", 0.7f, 0f, Color.white); Trail(visual, Vector3.zero, 0.14f, 0.2f, new Color(0.45f, 0.95f, 0.35f, 0.8f)); return true;
                 case EnemyKind.IronFist: FistWave(visual); return true; // 철권 마웅 권풍 (FistWave): 크고 느린 반투명 주먹 장풍
                 case EnemyKind.Hyegwang: Face(visual, "MasterFx/Bead", 0.5f, false); Trail(visual, Vector3.zero, 0.2f, 0.22f, new Color(1f, 0.82f, 0.25f, 0.85f)); return true;
@@ -210,7 +218,6 @@ namespace AThousandDawns.Art
                     Trail(visual, Vector3.zero, 0.1f, 0.16f, new Color(0.6f, 0.75f, 0.35f, 0.6f));
                     return true;
                 }
-                case EnemyKind.GoblinChief: Face(visual, "MasterFx/Axe", 0.6f, true); Trail(visual, Vector3.zero, 0.14f, 0.18f, new Color(0.8f, 0.7f, 0.5f, 0.6f)); return true;
                 case EnemyKind.DarkElf: Flat(visual, "DarkElfFx/PoisonDagger", 0.7f, 0f, Color.white); Trail(visual, Vector3.zero, 0.14f, 0.22f, new Color(0.5f, 1f, 0.3f, 0.8f)); return true; // 다크 엘프 독 단검
                 case EnemyKind.DeathKnight: Flat(visual, "DeathKnightFx/GhostCrescent", 1.2f, -90f, Color.white); InkParticles.Frost(visual, Vector3.zero, 0.3f, 1.5f); Trail(visual, Vector3.zero, 0.35f, 0.25f, new Color(0.3f, 1f, 0.85f, 0.8f)); return true; // 데스나이트 저주 검기: 청록 유령불 초승달
             }
@@ -599,10 +606,13 @@ namespace AThousandDawns.Art
     // 임프 화염탄이 사라질 때 (맞거나 사거리 끝) 그 자리에 작은 불꽃이 튀어요. 씬이 닫히며 지워질 때는 그리지 않아요.
     public class InkImpBolt : MonoBehaviour
     {
+        public bool cursed; // 주술 족장 저주 화염구: 녹색 · 보랏빛 불티
+
         void OnDestroy()
         {
             if (!gameObject.scene.isLoaded) return;
-            InkParticles.Burst(transform.position, 12, new Color(1f, 0.85f, 0.4f, 1f), new Color(1f, 0.3f, 0.05f, 0.9f), 2.4f, 0.12f, 0.35f, 0.5f);
+            if (cursed) InkParticles.Burst(transform.position, 12, new Color(0.75f, 1f, 0.55f, 1f), new Color(0.55f, 0.2f, 1f, 0.9f), 2.4f, 0.12f, 0.35f, 0.5f);
+            else InkParticles.Burst(transform.position, 12, new Color(1f, 0.85f, 0.4f, 1f), new Color(1f, 0.3f, 0.05f, 0.9f), 2.4f, 0.12f, 0.35f, 0.5f);
         }
     }
 }

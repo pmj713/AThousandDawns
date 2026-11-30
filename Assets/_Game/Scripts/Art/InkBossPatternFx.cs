@@ -16,13 +16,13 @@ namespace AThousandDawns.Art
     //   천마: 발도 일섬 (DrawCut) 긴 흰빛 직선 · 마기 포박 (Bind) 느린 보라 구슬 · 묶임 (Bound) 플레이어 둘레 보랏빛 사슬 고리
     //         차원 베기 (RiftOpen → RiftCut) 세로 균열 셋이 벌어지고 꿰뚫는 보랏빛 선이 번쩍 · 유성 (MeteorTrack) 큰 운석 그림자가 따라와요
     //   철권 계열 (IronFistBrain): 잡아 던지기 (Grabbed) 잡는 자리 먼지 + 내동댕이친 자리 흙먼지 고리
-    //         먼 거리 도약 (FarLeaped): 오우거 땅울림 = 흙빛 진동 고리 셋 · 족장 덮치기 = 흙먼지 · 데스나이트 어둠 걸음 = 그림자 웅덩이 → 청록 그림자가 솟아요
-    //   고블린 족장 덫 (TrapThrown): 쇠덫이 떨어져 벌어져 있다가 플레이어가 밟으면 철컥 닫혀요 (6초)
+    //         먼 거리 도약 (FarLeaped): 오우거 땅울림 = 흙빛 진동 고리 셋 · 데스나이트 어둠 걸음 = 그림자 웅덩이 → 청록 그림자가 솟아요
+    //   주술 족장 (GoblinChiefBrain): 저주 화염구 · 연기 순간이동 · 저주 연쇄 · 대마법진 — InkBossPatternFx.Chief.cs
     //   오우거: 분노 (Enraged) 머리에서 김이 확 터지고 2페이즈 동안 이따금 김이 뿜어져요 · 내려찍기 (가까운 Quake) 바닥 균열
     //   데스나이트 망령 기병 (SpectralRide): 청록 유령 말이 줄을 따라 질주하며 유령불 자국을 남겨요
     //   다크 엘프: 그림자 숨기 (Vanished · Emerged) 보랏빛 연기 · 난무 (DanceCut) 초록 독 방울 (은보라 궤적은 InkSwingFx)
     // 그림: FxArt/InkMist (부드러운 빛), PouchFx/Ring (고리).
-    public class InkBossPatternFx : MonoBehaviour
+    public partial class InkBossPatternFx : MonoBehaviour
     {
         static InkBossPatternFx _host;
         static Sprite _glow, _ring;
@@ -60,10 +60,7 @@ namespace AThousandDawns.Art
             IronFistBrain.FarLeaped += OnFarLeaped;
             IronFistBrain.FarLeapDescending -= OnFarLeapDescending;
             IronFistBrain.FarLeapDescending += OnFarLeapDescending;
-            GoblinChiefBrain.TrapThrown -= OnTrap;
-            GoblinChiefBrain.TrapThrown += OnTrap;
-            GoblinChiefBrain.TrapLanded -= OnTrapLanded;
-            GoblinChiefBrain.TrapLanded += OnTrapLanded;
+            InitChief();
             OgreBrain.Enraged -= OnOgreEnraged;
             OgreBrain.Enraged += OnOgreEnraged;
             DeathKnightBrain.SpectralRide -= OnRide;
@@ -107,6 +104,7 @@ namespace AThousandDawns.Art
                 if (_player == null) _player = FindAnyObjectByType<PlayerController>();
                 if (_director == null) _director = FindAnyObjectByType<EnemyDirector>();
             }
+            TickChiefs(dt); // 주술 족장 지팡이 빛 · 연기 예고 (InkBossPatternFx.Chief)
             InkRoomReset.Tick(_live, dt, transform); // 방을 옮기면 제 밑의 연출을 지워요
         }
 
@@ -786,10 +784,6 @@ namespace AThousandDawns.Art
                     h.ShadowPool(to, 2.6f, 0.9f, true);
                     h.GroundRing(to, 4f, 0.45f, new Color(Teal.r, Teal.g, Teal.b, 0.8f), 0f);
                     break;
-                case EnemyKind.GoblinChief: // 덮치기: 초록빛 흙먼지
-                    h.Dust(to, 2.4f, new Color(0.6f, 0.65f, 0.35f));
-                    h.GroundRing(to, 3f, 0.4f, new Color(0.55f, 0.85f, 0.3f, 0.8f), 0f);
-                    break;
                 default:
                     h.Dust(to, 2.4f, Earth);
                     h.GroundRing(to, 3f, 0.4f, new Color(0.6f, 0.9f, 1f, 0.8f), 0f);
@@ -848,135 +842,6 @@ namespace AThousandDawns.Art
                 if (k < 1f) return true;
                 Destroy(dark.gameObject);
                 Destroy(rim.gameObject);
-                return false;
-            });
-        }
-
-        // ── 고블린 족장 덫
-
-        // (플레이테스트 8차: 덫은 던진 뒤 예고 원이 0.7초 차오르고 나서 GhostFire "덫"이 생겨요)
-        //   던지는 순간(TrapThrown) 족장 손에서 쇠덫이 빙글 돌며 포물선으로 날아가 0.7초 뒤 떨어질 자리에 내려앉고,
-        //   덫이 깔리는 순간 (GoblinChiefBrain.TrapLanded: 자리 · 덫 장판) 그 장판의 하늘색 원판을 끄고 판정 반경에 톱니 원을 깔아요 (장판이 끝나면 같이 걷혀요).
-        const float TrapFlight = 0.7f;
-
-        static void OnTrap(GoblinChiefBrain chief, Vector3 at) => Host().Trap(chief != null ? chief.transform.position : at, at);
-
-        // 덫이 실제로 깔린 순간: 날아가는 쇠덫 중 그 자리에 가장 가까운 것에 장판을 넘겨요 (이름으로 찾지 않아요)
-        sealed class PendingTrap { public Vector3 At; public GhostFire Zone; }
-        readonly List<PendingTrap> _pendingTraps = new List<PendingTrap>();
-
-        static void OnTrapLanded(GoblinChiefBrain chief, Vector3 at, GhostFire zone)
-        {
-            if (zone == null) return;
-            var h = Host();
-            at.y = 0f;
-            PendingTrap best = null;
-            float bestD = 1f;
-            foreach (var p in h._pendingTraps)
-            {
-                float d = (p.At - at).sqrMagnitude;
-                if (p.Zone == null && d < bestD) { bestD = d; best = p; }
-            }
-            if (best != null) best.Zone = zone;
-        }
-
-        void Trap(Vector3 from, Vector3 at)
-        {
-            at.y = 0f;
-            Vector3 start = new Vector3(from.x, 1.6f, from.z);
-            var root = new GameObject("Goblin Trap").transform;
-            root.SetParent(transform, false);
-            root.position = start;
-            var metal = new Color(0.42f, 0.42f, 0.48f);
-            var tooth = new Color(0.8f, 0.8f, 0.85f);
-            Solid(root, PrimitiveType.Cylinder, new Vector3(0f, 0.03f, 0f), new Vector3(0.5f, 0.03f, 0.5f), Quaternion.identity, new Color(0.25f, 0.22f, 0.2f));
-            Solid(root, PrimitiveType.Cube, new Vector3(0f, 0.06f, 0f), new Vector3(1.3f, 0.05f, 0.08f), Quaternion.identity, metal); // 경첩 막대
-            var jaws = new Transform[2];
-            for (int j = 0; j < 2; j++)
-            {
-                var jaw = new GameObject("Jaw").transform;
-                jaw.SetParent(root, false);
-                jaw.localPosition = new Vector3(0f, 0.06f, 0f);
-                float side = j == 0 ? 1f : -1f;
-                for (int i = 0; i < 7; i++)
-                {
-                    float a = Mathf.PI * i / 6f;
-                    var p = new Vector3(Mathf.Cos(a) * 0.62f, 0f, Mathf.Sin(a) * 0.62f * side);
-                    Solid(jaw, PrimitiveType.Cube, p, new Vector3(0.18f, 0.05f, 0.08f), Quaternion.Euler(0f, -a * Mathf.Rad2Deg * side, 0f), metal); // 테
-                    Solid(jaw, PrimitiveType.Cube, p + Vector3.up * 0.1f, new Vector3(0.05f, 0.2f, 0.05f), Quaternion.Euler(0f, 45f, 0f), tooth); // 이빨
-                }
-                jaws[j] = jaw;
-            }
-            // 덫 장판 (GhostFire "덫"): 내려앉을 무렵 생겨요 — 0.1초마다 찾다가 찾으면 하늘색 원판을 끄고 판정 반경 그대로 녹슨 톱니 원
-            GhostFire zone = null;
-            LineRenderer saw = null;
-            SpriteRenderer floor = null;
-            float radius = 0.9f;
-            var pending = new PendingTrap { At = at };
-            _pendingTraps.Add(pending);
-            bool tracked = false, settled = false;
-            float t = 0f, close = -1f, life = TrapFlight + 6f;
-            _live.Add(dt =>
-            {
-                if (root == null) return false;
-                t += dt;
-                if (t < TrapFlight) // 포물선으로 빙글 돌며 날아가요
-                {
-                    float k = t / TrapFlight;
-                    root.position = Vector3.Lerp(start, at, k) + Vector3.up * (2.2f * 4f * k * (1f - k));
-                    root.rotation = Quaternion.Euler(k * 540f, 0f, 0f);
-                    return true;
-                }
-                if (!settled)
-                {
-                    settled = true;
-                    root.SetPositionAndRotation(at, Quaternion.identity);
-                    InkParticles.Burst(at + Vector3.up * 0.1f, 8, new Color(0.7f, 0.6f, 0.45f, 0.9f), new Color(0.5f, 0.4f, 0.3f, 0f), 1.2f, 0.25f, 0.5f, 0f);
-                }
-                if (!tracked && pending.Zone != null) // 덫이 깔린 순간 (GoblinChiefBrain.TrapLanded가 장판을 넘겨줘요)
-                {
-                    zone = pending.Zone;
-                    tracked = true;
-                    radius = zone.transform.localScale.x * 0.5f;
-                    var source = zone.GetComponent<Renderer>(); // 하늘색 원판은 렌더러만 꺼요
-                    if (source != null) source.enabled = false;
-                }
-                if (tracked || t >= TrapFlight + 0.8f) _pendingTraps.Remove(pending); // 신호를 받았거나 기다릴 만큼 기다렸어요
-                if (saw == null && (tracked || t >= TrapFlight + 0.8f) && t < life)
-                {
-                    saw = SawRing(at, radius);
-                    floor = _glow != null ? FlatSprite(_glow, at, radius * 2.2f, 0f, 0.035f, 3, new Color(0.45f, 0.12f, 0.05f, 0.45f)) : null;
-                }
-                if (tracked && zone == null && t < life) life = t; // 장판이 먼저 끝나면 같이 걷혀요
-                if (saw != null) saw.transform.rotation = Quaternion.Euler(90f, t * 25f, 0f);
-                if (t >= life && saw != null)
-                {
-                    Destroy(saw.gameObject);
-                    if (floor != null) Destroy(floor.gameObject);
-                    saw = null;
-                }
-                if (close < 0f && saw != null && _player != null)
-                {
-                    Vector3 d = _player.transform.position - at;
-                    d.y = 0f;
-                    if (d.sqrMagnitude < radius * radius)
-                    {
-                        close = 0f;
-                        InkParticles.Burst(at + Vector3.up * 0.4f, 12, new Color(1f, 0.95f, 0.7f, 1f), new Color(0.6f, 0.6f, 0.6f, 0f), 3f, 0.08f, 0.3f, 1f);
-                    }
-                }
-                if (close >= 0f)
-                {
-                    close += dt;
-                    float c = Mathf.Clamp01(close / 0.08f) * 82f; // 철컥
-                    jaws[0].localRotation = Quaternion.Euler(-c, 0f, 0f);
-                    jaws[1].localRotation = Quaternion.Euler(c, 0f, 0f);
-                }
-                if (t < life) return true;
-                float sink = Mathf.Clamp01((t - life) / 0.4f);
-                root.localScale = Vector3.one * (1f - sink);
-                if (sink < 1f) return true;
-                Destroy(root.gameObject);
                 return false;
             });
         }

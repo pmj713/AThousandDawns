@@ -101,6 +101,13 @@ namespace AThousandDawns.Art
                     InkParticles.Burst(at + Vector3.up * 0.3f, 18, new Color(1f, 0.8f, 0.3f, 1f), new Color(0.6f, 0.15f, 0.05f, 1f), r * 4f, 0.08f, 0.7f, 1f);
                     Ground(_scorch, at, r * 2.2f, 2f, Color.white, 0.8f);
                     break;
+                case BurstKind.Fireball when CursedBallAt(at): // 주술 족장 저주 화염구 (ImpFireball이 터질 때도 이 폭발을 불러요): 보랏빛 · 녹색 불꽃, 그을음도 보랏빛
+                    InkParticles.Burst(at + Vector3.up * 0.5f, 30, new Color(0.8f, 0.6f, 1f, 1f), new Color(0.45f, 0.15f, 0.8f, 1f), r * 2.6f, r * 1.1f, 0.5f, -0.4f);
+                    InkParticles.Burst(at + Vector3.up * 0.3f, 18, new Color(0.75f, 1f, 0.5f, 1f), new Color(0.35f, 0.75f, 0.15f, 0.8f), r * 4f, 0.09f, 0.7f, 1f);
+                    Ring(_ring, at, r * 2.6f, 0.35f, new Color(0.65f, 0.35f, 1f, 1f), 0.3f, 300f);
+                    Ground(_scorch, at, r * 2.2f, 1.6f, new Color(0.55f, 0.35f, 0.85f, 1f), 0.7f);
+                    Flash(at + Vector3.up, new Color(0.6f, 0.35f, 1f), r * 4f, 5f, 0.4f);
+                    break;
                 case BurstKind.Fireball: // 차원 감염 정예 화염구: 불덩이가 떨어져 터지며 주홍 불길이 사방으로 + 불꽃 고리 두 겹
                     InkParticles.Burst(at + Vector3.up * 0.5f, 34, new Color(1f, 0.9f, 0.45f, 1f), new Color(1f, 0.32f, 0.06f, 1f), r * 2.6f, r * 1.1f, 0.5f, -0.4f);
                     InkParticles.Burst(at + Vector3.up * 0.8f, 16, new Color(1f, 0.45f, 0.1f, 0.9f), new Color(0.45f, 0.3f, 0.25f, 0.5f), r * 1.1f, r * 1.3f, 1.2f, -0.5f);
@@ -179,6 +186,18 @@ namespace AThousandDawns.Art
         // ── 조각들
 
         // 바닥에 번지는 자국 (그을음 · 핏물): 퍼졌다가 life 동안 옅어져요
+        // 이 자리에서 막 터진 화염구가 주술 족장 것인지 (ImpFireball은 터지는 프레임에 이 폭발을 부르고 나서 사라져요)
+        static bool CursedBallAt(Vector3 at)
+        {
+            foreach (var ball in FindObjectsByType<ImpFireball>())
+            {
+                Vector3 d = ball.transform.position - at;
+                d.y = 0f;
+                if (d.sqrMagnitude < 0.25f && ball.Owner != null && ball.Owner.GetComponentInParent<GoblinChiefBrain>() != null) return true;
+            }
+            return false;
+        }
+
         void Ground(Sprite sprite, Vector3 at, float size, float life, Color color, float alpha, float grow = 0.2f)
         {
             if (_live.Count > MaxLive) return;

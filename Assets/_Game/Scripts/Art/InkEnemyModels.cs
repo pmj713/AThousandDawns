@@ -326,7 +326,7 @@ namespace AThousandDawns.Art
                 // 보스·고수 패턴 개편: 공격과 따로 오는 신호마다 손짓 동작
                 if (brain is NokrimBrain) NokrimBrain.BambooFall += OnBambooFall;
                 if (brain is IronFistBrain) IronFistBrain.FistWave += OnFistWave;
-                if (brain is GoblinChiefBrain) GoblinChiefBrain.TrapThrown += OnTrapThrown;
+                if (brain is GoblinChiefBrain) GoblinChiefBrain.Emerged += OnChiefEmerged;
                 if (brain is OgreBrain) OgreBrain.Enraged += OnOgreEnraged;
                 if (brain is IronFistBrain) IronFistBrain.FarLeapDescending += OnFarLeaped;
                 if (brain is DeathKnightBrain) DeathKnightBrain.SpectralRide += OnSpectralRide;
@@ -841,16 +841,17 @@ namespace AThousandDawns.Art
             if (fist == _brain && !_moving) PlayHeld("FistWave", 0.7f);
         }
 
-        // 고블린 족장 덫 던지기: 덫마다 신호가 와서, 이미 던지는 중이면 다시 틀지 않아요
-        float _trapUntil;
-        void OnTrapThrown(GoblinChiefBrain chief, Vector3 at)
+        // 주술 족장 연기 순간이동: 나타난 자리에서 몸이 연기 속에서 서서히 짙어져요 (다크 엘프와 같은 흐림 → 또렷)
+        void OnChiefEmerged(GoblinChiefBrain chief, Vector3 at)
         {
-            if (chief != _brain || _moving || Time.time < _trapUntil) return;
-            _trapUntil = Time.time + 0.8f;
-            PlayHeld("TrapThrow", 0.8f);
+            if (chief != _brain) return;
+            _fadeUsed = true;
+            _fade = 0.75f;
+            _emergeFade = true;
+            ApplyOverlay();
         }
 
-        // 먼 거리 도약 (철권 계열: 철권 마웅·고블린 족장·오우거·데스나이트): 게임은 땅에 닿기 조금 전(FarLeapDescending) 순간이동해요.
+        // 먼 거리 도약 (철권 계열: 철권 마웅·오우거·데스나이트): 게임은 땅에 닿기 조금 전(FarLeapDescending) 순간이동해요.
         //   모델만 떠난 자리에서 포물선을 그리며 날아와, 신호가 알려 준 시간 끝(= 판정 · 내려찍는 소리)에 땅에 닿아요 (거리만큼 높이)
         const float ArcTime = 0.3f;
         bool _arcing, _leapSent;
@@ -1049,7 +1050,7 @@ namespace AThousandDawns.Art
                 DeathKnightBrain.CurseWave -= OnCurseWave;
                 NokrimBrain.BambooFall -= OnBambooFall;
                 IronFistBrain.FistWave -= OnFistWave;
-                GoblinChiefBrain.TrapThrown -= OnTrapThrown;
+                GoblinChiefBrain.Emerged -= OnChiefEmerged;
                 OgreBrain.Enraged -= OnOgreEnraged;
                 IronFistBrain.FarLeapDescending -= OnFarLeaped;
                 DeathKnightBrain.SpectralRide -= OnSpectralRide;
