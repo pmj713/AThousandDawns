@@ -226,9 +226,10 @@ namespace AThousandDawns.Enemies
             },
             EnemyKind.GoblinChief => new Shape
             {
-                Name = "고블린 족장", Radius = 0.55f, Height = 1.8f, Primitive = PrimitiveType.Capsule,
-                BodyPosition = new Vector3(0f, 0.9f, 0f), BodyScale = new Vector3(1.0f, 0.9f, 1.0f),
-                MarkPosition = new Vector3(0.5f, 1.1f, 0.5f), MarkScale = new Vector3(0.35f, 0.35f, 0.9f), // 쇠못 철퇴
+                // 플레이테스트 11-30: 미니보스치고 작아 보여서 1.4배 (수묵 모델도 InkEnemy 빌더에서 같은 배율)
+                Name = "고블린 족장", Radius = 0.75f, Height = 2.5f, Primitive = PrimitiveType.Capsule,
+                BodyPosition = new Vector3(0f, 1.25f, 0f), BodyScale = new Vector3(1.4f, 1.25f, 1.4f),
+                MarkPosition = new Vector3(0.7f, 1.55f, 0.7f), MarkScale = new Vector3(0.3f, 0.3f, 1.3f), // 주술 지팡이
             },
             EnemyKind.Ogre => new Shape
             {

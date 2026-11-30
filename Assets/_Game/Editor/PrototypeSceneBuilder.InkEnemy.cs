@@ -419,7 +419,8 @@ namespace AThousandDawns.EditorTools
                 if (made.prefab != null)
                     entries.Add(new AThousandDawns.Art.InkEnemyModels.Entry
                     {
-                        kind = kind, model = made.prefab, controller = made.controller, scale = 1f, yaw = 180f,
+                        kind = kind, model = made.prefab, controller = made.controller, yaw = 180f,
+                        scale = kind == EnemyKind.GoblinChief ? 1.4f : 1f, // 주술 족장: 미니보스답게 1.4배 (플레이테스트 11-30, 몸 크기는 EnemyFactory)
                         // 나팔수·궁수: 예고 동안 나팔 불기·시위 당기기 동작을 그대로 재생
                         windupPlays = kind == EnemyKind.Horn || kind == EnemyKind.Archer,
                         moves = made.moves,
