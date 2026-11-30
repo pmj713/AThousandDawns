@@ -91,13 +91,27 @@ namespace AThousandDawns.Enemies
             for (int i = 0; i < count; i++)
             {
                 Vector3 from = p + side * ((i - (count - 1) * 0.5f) * gap) - dir * (length * 0.5f);
-                var marker = Telegraph.Create(null, Director.Visuals.telegraphBase, Director.Visuals.telegraphFill, Director.Visuals.telegraphOutline);
+                // 플레이테스트 11-30: 빨간 예고 띠는 안 보이게 (투명 재질). 띠 자체는 남겨서 아트의 청록 유령 안개 · 유령불 알갱이(InkBossPatternFx.LaneMist)가
+                //   이 띠가 떠 있는 동안 줄 위에 깔려 예고 역할을 해요. 판정 · 시간은 그대로
+                var clear = ClearMaterial(Director.Visuals.telegraphBase);
+                var marker = Telegraph.Create(null, clear, clear, clear);
                 marker.Show(TelegraphShapes.Rect(_laneWidth, length));
                 marker.SetPose(from, dir);
                 marker.SetProgress(0f);
                 _lanes.Add(new Lane { From = from, Dir = dir, Timer = _laneDelay + extra + i * stagger, Marker = marker });
             }
             CurseWave?.Invoke(this, dir);
+        }
+
+        // 투명한 예고 재질 (바탕 재질을 한 번 복사해 색 알파 0). 처음 한 번만 만들어요
+        static Material _clear;
+        static Material ClearMaterial(Material source)
+        {
+            if (_clear != null || source == null) return _clear != null ? _clear : source;
+            _clear = new Material(source) { name = "Telegraph_Clear (데스나이트 망령 기병)" };
+            if (_clear.HasProperty("_BaseColor")) { var c = _clear.GetColor("_BaseColor"); c.a = 0f; _clear.SetColor("_BaseColor", c); }
+            if (_clear.HasProperty("_Color")) { var c = _clear.GetColor("_Color"); c.a = 0f; _clear.SetColor("_Color", c); }
+            return _clear;
         }
 
         protected override void OnEnterPhase2()
