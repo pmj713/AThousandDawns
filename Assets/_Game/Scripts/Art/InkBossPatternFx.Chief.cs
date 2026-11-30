@@ -255,7 +255,16 @@ namespace AThousandDawns.Art
                         InkParticles.Burst(m + Vector3.up * 0.5f, 30, new Color(0.72f, 0.45f, 1f, 1f), new Color(0.25f, 0.08f, 0.4f, 0f), Mathf.Min(cw, cl) * 0.6f, 0.7f, 0.9f, -2f);
                         InkParticles.Burst(m + Vector3.up * 0.3f, 16, new Color(0.8f, 1f, 0.55f, 1f), new Color(CurseGreen.r, CurseGreen.g, CurseGreen.b, 0f), Mathf.Min(cw, cl) * 0.8f, 0.14f, 0.6f, -0.6f);
                         h.Flash(m + Vector3.up, CurseViolet, Mathf.Max(cw, cl) * 1.5f, 3f, 0.35f);
+                        // 플레이테스트 11-30: 칸이 넓어(약 20×12) 가운데 한 점만 터지면 듬성듬성했어요 — 칸 바닥 3×3 자리마다 보랏빛 기둥과 녹색 불티가 솟아요
+                        for (int gx = -1; gx <= 1; gx++)
+                            for (int gz = -1; gz <= 1; gz++)
+                            {
+                                Vector3 at = m + new Vector3(gx * cw * 0.32f + Random.Range(-0.6f, 0.6f), 0.2f, gz * cl * 0.32f + Random.Range(-0.6f, 0.6f));
+                                InkParticles.Burst(at, 14, new Color(0.78f, 0.5f, 1f, 1f), new Color(0.3f, 0.08f, 0.45f, 0f), 1.6f, 0.65f, 0.75f, -3.2f); // 위로 솟는 보랏빛 기둥
+                                InkParticles.Burst(at, 6, new Color(0.85f, 1f, 0.6f, 1f), new Color(CurseGreen.r, CurseGreen.g, CurseGreen.b, 0f), 2.6f, 0.12f, 0.55f, -1f); // 튀는 녹색 불티
+                            }
                     }
+                    AThousandDawns.Fx.ScreenShake.Kick(0.35f, 0.4f); // 땅이 울려요
                 }
                 else if (end < 0f && (chief == null || chief.IsDead || chief.AttackName != "대마법진")) end = t - 0.2f; // 끊겼어요: 터지지 않고 사라져요
                 float fade = end < 0f ? 1f : 1f - Mathf.Clamp01((t - end) / 0.5f);
