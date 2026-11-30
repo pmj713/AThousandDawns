@@ -731,9 +731,9 @@ namespace AThousandDawns.Tests
             Assert.LessOrEqual(elf.Damageable.Health, hurt + 0.01f, "흡혈이 없어요");
         }
 
-        // 보스 패턴 개편: 철권 마웅 · 족장 · 오우거 · 데스나이트는 근접 · 먼 거리 수가 서로 겹치지 않아요
+        // 보스 패턴 개편: 철권 마웅 · 오우거 · 데스나이트는 근접 · 먼 거리 수가 서로 겹치지 않아요 (고블린 족장은 플레이테스트 11-30에 주술 족장이 되어 빠졌어요)
         [UnityTest]
-        public IEnumerator 철권_계열_보스는_저마다_다른_근접과_먼_거리_수([Values(EnemyKind.IronFist, EnemyKind.GoblinChief, EnemyKind.Ogre, EnemyKind.DeathKnight)] EnemyKind kind)
+        public IEnumerator 철권_계열_보스는_저마다_다른_근접과_먼_거리_수([Values(EnemyKind.IronFist, EnemyKind.Ogre, EnemyKind.DeathKnight)] EnemyKind kind)
         {
             yield return Load();
             var director = Object.FindFirstObjectByType<EnemyDirector>();
@@ -787,10 +787,54 @@ namespace AThousandDawns.Tests
                 Assert.IsTrue(descendedThere, "내려앉기 시작할 때 이미 그 자리에 있어요");
                 Assert.That(landAt - descendAt, Is.InRange(air * 0.5f, air + 0.2f), "내려앉기 시작 → 땅에 닿기까지 leap_air초");
             }
-            string melee = kind switch { EnemyKind.IronFist => "주먹 2연타", EnemyKind.GoblinChief => "철퇴 휘돌리기", EnemyKind.Ogre => "몽둥이 내려찍기", _ => "대검 내려베기" };
+            string melee = kind switch { EnemyKind.IronFist => "주먹 2연타", EnemyKind.Ogre => "몽둥이 내려찍기", _ => "대검 내려베기" };
             Assert.IsTrue(names.Contains(melee) || names.Contains("잡아 던지기"), string.Join(",", names));
             if (kind == EnemyKind.IronFist) Assert.IsTrue(grabbed, "붙어 있으면 잡아 던지기");
             else Assert.IsTrue(leapt, "멀어지면 뛰어 와요");
+        }
+
+        // 주술 족장 (플레이테스트 11-30): 붙으면 연기 순간이동으로 물러나고 화염구를 쏴요. 2페이즈엔 저주 연쇄와 대마법진 (한 칸은 안전)
+        [UnityTest]
+        public IEnumerator 주술_족장은_순간이동하고_화염구를_쏘고_2페이즈엔_저주와_마법진()
+        {
+            yield return Load();
+            var director = Object.FindFirstObjectByType<EnemyDirector>();
+            var player = Object.FindFirstObjectByType<PlayerController>();
+            var chief = (GoblinChiefBrain)director.Spawn(EnemyKind.GoblinChief, player.transform.position + new Vector3(0f, 0f, 1.8f));
+            chief.SetZone(player.transform.position, new Vector2(26f, 16f));
+            bool blinked = false, fired = false, cursed = false, sigil = false;
+            int safeCell = -1;
+            System.Action<GoblinChiefBrain, Vector3> onEmerge = (b, at) => blinked |= b == chief;
+            System.Action<GoblinChiefBrain, Vector3, int> onFire = (b, dir, n) => fired |= b == chief && n >= 3;
+            System.Action<GoblinChiefBrain, Vector3, float> onCurse = (b, at, r) => cursed |= b == chief;
+            System.Action<GoblinChiefBrain, Vector3, Vector2, int> onSigil = (b, c, s, safe) => { if (b == chief) { sigil = true; safeCell = safe; } };
+            GoblinChiefBrain.Emerged += onEmerge;
+            GoblinChiefBrain.FireballsCast += onFire;
+            GoblinChiefBrain.CurseMarked += onCurse;
+            GoblinChiefBrain.SigilDrawn += onSigil;
+            Time.timeScale = 2f;
+            float end = Time.time + 20f;
+            bool halved = false;
+            while (Time.time < end && !(blinked && fired && cursed && sigil))
+            {
+                player.Heal(9999f);
+                if (blinked && fired && !halved) // 1페이즈 수를 다 봤으면 체력을 깎아 2페이즈로
+                {
+                    halved = true;
+                    chief.Damageable.ApplyHit(Mathf.CeilToInt(chief.Damageable.MaxHealth * 0.55f), false);
+                }
+                yield return null;
+            }
+            GoblinChiefBrain.Emerged -= onEmerge;
+            GoblinChiefBrain.FireballsCast -= onFire;
+            GoblinChiefBrain.CurseMarked -= onCurse;
+            GoblinChiefBrain.SigilDrawn -= onSigil;
+            Time.timeScale = 1f;
+            Assert.IsTrue(blinked, "붙어 있으면 연기 순간이동");
+            Assert.IsTrue(fired, "저주 화염구 (세 발 이상)");
+            Assert.AreEqual(2, chief.Phase, "체력 절반 아래면 2페이즈");
+            Assert.IsTrue(cursed, "2페이즈 저주 연쇄");
+            Assert.IsTrue(sigil && safeCell >= 0 && safeCell < 4, "2페이즈 대마법진 (안전한 칸 하나)");
         }
 
         // 다크 엘프 쌍검 난무에 맞으면 독 (체력이 조금씩 줄지만 쓰러지지 않아요)
