@@ -12,14 +12,14 @@ namespace AThousandDawns.Enemies
     //             (초당 5칸, 두께 0.8칸, 10칸까지). 고리 띠 안에 있으면 고리마다 한 번 ×0.7 (대시로 뚫거나 고리 사이에 서요)
     //   사슬 당기기: 7칸 밖에 2초 넘게 있으면 예고 0.7 · 직선 10칸 (폭 1.2칸) ×0.6, 맞으면 철룡 2.5칸 앞까지 끌려오고 곧바로 유성추 휘두르기 (예고 절반)
     //             (플레이어를 끌어당기는 패턴은 철룡만 있어요)
-    //   수하 부르기: 15초마다 깃발수가 없으면 깃발수 하나 + 수적 졸개 둘
+    //   (수하 부르기는 플레이테스트 11-30에 뺐어요)
     // 2페이즈 (배가 부서져요): 방 곳곳 물길 3곳 (반경 2.5칸, 안에 있으면 이동 −30%)
     //   닻 충격파: 고리 4개
     //   물기둥 줄: 9초마다 철룡에서 플레이어 쪽으로 곧은 줄 위에 물기둥 7개 (반경 1.1칸, 1.5칸 간격).
     //             예고 0.8초 뒤 가까운 쪽부터 0.18초 간격으로 차례로 솟아요 ×0.7
     public sealed class IronDragonBrain : EnemyBrain, IMasterBrain
     {
-        enum Pattern { None, Swing, Ring, Hook, Summon, Geyser }
+        enum Pattern { None, Swing, Ring, Hook, Geyser }
 
         struct Mark
         {
@@ -46,7 +46,6 @@ namespace AThousandDawns.Enemies
         Vector3 _ringCenter;
         float _hookFar, _hookDelay, _hookWindup, _hookRange, _hookWidth, _hookRatio, _hookStop, _farTimer;
         bool _hooked;
-        float _summonInterval, _summonTimer;
         float _geyserInterval, _geyserTimer, _geyserWindup, _geyserFall, _geyserRadius, _geyserRatio, _geyserStep, _geyserSpacing;
         int _geyserCount;
         float _waterRadius, _waterSlow;
@@ -81,7 +80,7 @@ namespace AThousandDawns.Enemies
         public override string AttackName => _pattern switch
         {
             Pattern.Swing => "유성추 휘두르기", Pattern.Ring => "닻 충격파", Pattern.Hook => "사슬 당기기",
-            Pattern.Summon => "수하 부르기", Pattern.Geyser => "물기둥 줄", _ => null,
+            Pattern.Geyser => "물기둥 줄", _ => null,
         };
 
         public int Phase { get; private set; } = 1;
@@ -126,7 +125,6 @@ namespace AThousandDawns.Enemies
             _hookWidth = Tuning("hook_width", 1.2f);
             _hookRatio = Tuning("hook_ratio", 0.6f);
             _hookStop = Tuning("hook_stop", 2.5f);
-            _summonInterval = Tuning("summon_interval", 25f);
             _geyserInterval = Tuning("p2_geyser_interval", 9f);
             _geyserWindup = Tuning("p2_geyser_windup", 0.6f);
             _geyserFall = Tuning("p2_geyser_fall", 0.8f);
@@ -138,7 +136,6 @@ namespace AThousandDawns.Enemies
             _waterCount = Mathf.RoundToInt(Tuning("p2_water_count", 3f));
             _waterRadius = Tuning("p2_water_radius", 2.5f);
             _waterSlow = Tuning("p2_water_slow", 0.3f);
-            _summonTimer = _summonInterval * 0.5f;
             _geyserTimer = _geyserInterval * 0.5f;
         }
 
@@ -146,7 +143,6 @@ namespace AThousandDawns.Enemies
         {
             if (!IsAwake) return;
             if (_decisionTimer > 0f) _decisionTimer -= dt;
-            if (_summonTimer > 0f) _summonTimer -= dt;
             if (_geyserTimer > 0f) _geyserTimer -= dt;
             _farTimer = ToPlayer().magnitude > _hookFar ? _farTimer + dt : 0f; // 멀리서만 싸우면 사슬 당기기
             if (_transitionTimer > 0f)
@@ -167,7 +163,6 @@ namespace AThousandDawns.Enemies
             Pattern next;
             if (_hooked) next = Pattern.Swing; // 끌려온 플레이어에게 바로
             else if (_farTimer >= _hookDelay) next = Pattern.Hook;
-            else if (_summonTimer <= 0f && Director.Count(EnemyKind.FlagBearer) == 0) next = Pattern.Summon;
             else if (Phase == 2 && _geyserTimer <= 0f) next = Pattern.Geyser;
             else if (distance <= _swingRadius * 0.85f) next = Pattern.Swing;
             else next = Pattern.Ring;
@@ -188,11 +183,6 @@ namespace AThousandDawns.Enemies
                     WindupTime = _hookWindup;
                     RecoveryTime = 0.3f;
                     _farTimer = 0f;
-                    break;
-                case Pattern.Summon:
-                    WindupTime = 0.8f;
-                    RecoveryTime = 0.5f;
-                    _summonTimer = _summonInterval;
                     break;
                 case Pattern.Geyser:
                     WindupTime = _geyserWindup;
@@ -245,10 +235,6 @@ namespace AThousandDawns.Enemies
                     LaunchRing();
                     break;
                 case Pattern.Hook: Hook(); break;
-                case Pattern.Summon:
-                    Director.SpawnSummon(EnemyKind.FlagBearer, Director.FindFreeSpot(transform.position + Facing * 2f, 1f));
-                    for (int i = 0; i < 2; i++) Director.SpawnSummon(EnemyKind.Pirate, Director.FindFreeSpot(transform.position + Facing * 2.5f, 1.5f));
-                    break;
                 case Pattern.Geyser: GeyserLine(); break;
             }
         }

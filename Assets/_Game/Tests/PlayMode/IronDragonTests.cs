@@ -13,7 +13,7 @@ using Object = UnityEngine.Object;
 
 namespace AThousandDawns.Tests
 {
-    // 장강 수채 보스 수채주 철룡: 사슬 당기기 · 수하 부르기 · 2페이즈 물길
+    // 장강 수채 보스 수채주 철룡: 사슬 당기기 · 2페이즈 물길 (수하 부르기는 플레이테스트 11-30에 뺐어요)
     public class IronDragonTests : InputTestFixture
     {
         public override void Setup()
@@ -169,7 +169,7 @@ namespace AThousandDawns.Tests
         }
 
         [UnityTest]
-        public IEnumerator 수하를_부르고_2페이즈엔_물길이_느리게()
+        public IEnumerator 수하를_부르지_않고_2페이즈엔_물길이_느리게()
         {
             yield return SceneManager.LoadSceneAsync("Prototype_Combat", LoadSceneMode.Single);
             yield return null;
@@ -178,9 +178,10 @@ namespace AThousandDawns.Tests
             var boss = (IronDragonBrain)director.Spawn(EnemyKind.IronDragon, player.transform.position + new Vector3(0f, 0f, 4f));
             boss.SetZone(player.transform.position, new Vector2(24f, 18f));
 
-            yield return WaitUntil(() => { player.Heal(9999f); return director.Count(EnemyKind.FlagBearer) > 0; }, 20f); // 첫 부르기는 간격(25초)의 절반 뒤
-            Assert.AreEqual(1, director.Count(EnemyKind.FlagBearer), "깃발수 하나");
-            Assert.AreEqual(2, director.Count(EnemyKind.Pirate), "수적 졸개 둘");
+            float until = Time.time + 15f; // 예전엔 12.5초쯤 수하를 불렀어요 (플레이테스트 11-30에 뺐어요)
+            while (Time.time < until) { player.Heal(9999f); yield return null; }
+            Assert.AreEqual(0, director.Count(EnemyKind.FlagBearer), "깃발수를 부르지 않아요");
+            Assert.AreEqual(0, director.Count(EnemyKind.Pirate), "수적 졸개도 부르지 않아요");
 
             boss.Damageable.ApplyHit(Mathf.CeilToInt(boss.Damageable.MaxHealth * 0.55f));
             Assert.IsTrue(boss.IsTransitioning, "50%에서 전환 (무적)");
