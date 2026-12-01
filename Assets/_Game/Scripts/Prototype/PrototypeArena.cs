@@ -151,6 +151,8 @@ namespace AThousandDawns.Prototype
                 if (keyboard.leftBracketKey.wasPressedThisFrame) SpawnMaster(EnemyKind.Hyegwang); // 폐사찰 고수 파계승 혜광
                 if (keyboard.semicolonKey.wasPressedThisFrame) SpawnMaster(EnemyKind.GoblinChief); // 판타지 고수 고블린 족장 (주술 족장, 플레이테스트 11-30)
                 if (keyboard.quoteKey.wasPressedThisFrame) SpawnMaster(EnemyKind.DarkElf); // 판타지 고수 다크 엘프 검사
+                if (keyboard.commaKey.wasPressedThisFrame) SpawnMaster(EnemyKind.IronDragon); // 장강 보스 수채주 철룡 (결투장 범위를 둬야 해서 고수처럼 불러요)
+                if (keyboard.periodKey.wasPressedThisFrame) SpawnMaster(EnemyKind.Ogre); // 판타지 보스 오우거
                 if (keyboard.rightBracketKey.wasPressedThisFrame && (_boss == null || _boss.IsDead)) _boss = SpawnNearPlayer(EnemyKind.BloodBuddha); // 폐사찰 보스 혈불 (플레이어 곁에)
                 if (keyboard.gKey.wasPressedThisFrame && director != null && director.Player != null) director.Player.FillGauge();
                 if (keyboard.lKey.wasPressedThisFrame && director != null && director.Player != null) director.Player.GainLevelForTest(); // 시험용 레벨업
