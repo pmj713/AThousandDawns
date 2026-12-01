@@ -7,10 +7,10 @@ namespace AThousandDawns.Enemies
     // 수채주 철룡 (장강 수채 보스, 몬스터 시트 66행): 체력 1900 · 공격 25 · 강인함 6 · 방어 15% (장강 배율 전 → 5700 · 40). 쇠사슬 유성추를 쓰는 수적 두목.
     // 보스 공통: 경직·넉백 없음, 빙결 1초 + 패턴 취소, 체력 50%에서 2초 전환 (무적), 같은 패턴은 연속 2번까지.
     // 1페이즈
-    //   유성추 휘두르기: 6칸 안이면 예고 0.9 · 앞 부채꼴 반경 6칸 140° ×1.0 + 넉백 2칸
+    //   유성추 내려찍기: 가까우면 예고 0.9 · 몸 앞 3.5칸 자리를 손 무기로 내려찍어 그 둘레 2.2칸 ×1.0 + 넉백 2칸 (플레이테스트 12-01: 부채꼴 휘두르기에서 동작에 맞춰 바꿨어요)
     //   닻 충격파: 멀면 예고 0.9초 뒤 제자리에 닻을 내리꽂아요 → 충격파 고리 3개가 0.6초 간격으로 퍼져 나가요
     //             (초당 5칸, 두께 0.8칸, 10칸까지). 고리 띠 안에 있으면 고리마다 한 번 ×0.7 (대시로 뚫거나 고리 사이에 서요)
-    //   사슬 당기기: 7칸 밖에 2초 넘게 있으면 예고 0.7 · 직선 10칸 (폭 1.2칸) ×0.6, 맞으면 철룡 2.5칸 앞까지 끌려오고 곧바로 유성추 휘두르기 (예고 절반)
+    //   사슬 당기기: 7칸 밖에 2초 넘게 있으면 예고 0.7 · 직선 10칸 (폭 1.2칸) ×0.6, 맞으면 철룡 2.5칸 앞까지 끌려오고 곧바로 유성추 내려찍기 (예고 절반)
     //             (플레이어를 끌어당기는 패턴은 철룡만 있어요)
     //   (수하 부르기는 플레이테스트 11-30에 뺐어요)
     // 2페이즈 (배가 부서져요): 방 곳곳 물길 3곳 (반경 2.5칸, 안에 있으면 이동 −30%)
@@ -40,7 +40,7 @@ namespace AThousandDawns.Enemies
         Pattern _pattern, _lastPattern;
         int _repeat, _maxRepeat;
         float _decisionPause, _transitionTime, _phase2Ratio;
-        float _swingWindup, _swingRadius, _swingAngle, _swingRatio, _swingKnockback;
+        float _swingWindup, _swingReach, _swingRadius, _swingRatio, _swingKnockback;
         float _ringWindup, _ringSpeed, _ringWidth, _ringMax, _ringGap, _ringRatio;
         int _ringCount, _ringCountP2, _ringsDone;
         Vector3 _ringCenter;
@@ -79,7 +79,7 @@ namespace AThousandDawns.Enemies
 
         public override string AttackName => _pattern switch
         {
-            Pattern.Swing => "유성추 휘두르기", Pattern.Ring => "닻 충격파", Pattern.Hook => "사슬 당기기",
+            Pattern.Swing => "유성추 내려찍기", Pattern.Ring => "닻 충격파", Pattern.Hook => "사슬 당기기",
             Pattern.Geyser => "물기둥 줄", _ => null,
         };
 
@@ -106,8 +106,8 @@ namespace AThousandDawns.Enemies
             _phase2Ratio = Tuning("phase2_hp_ratio", 0.5f);
             _maxRepeat = Mathf.RoundToInt(Tuning("max_repeat", 2f));
             _swingWindup = Tuning("swing_windup", 0.9f);
-            _swingRadius = Tuning("swing_radius", 6f);
-            _swingAngle = Tuning("swing_angle", 140f);
+            _swingReach = Tuning("swing_reach", 3.5f);   // 무기가 바닥에 닿는 자리까지 (몸 앞)
+            _swingRadius = Tuning("swing_hit_radius", 2.2f); // 내리찍은 자리 둘레
             _swingRatio = Tuning("swing_ratio", 1f);
             _swingKnockback = Tuning("swing_knockback", 2f);
             _ringWindup = Tuning("ring_windup", 0.9f);
@@ -164,7 +164,7 @@ namespace AThousandDawns.Enemies
             if (_hooked) next = Pattern.Swing; // 끌려온 플레이어에게 바로
             else if (_farTimer >= _hookDelay) next = Pattern.Hook;
             else if (Phase == 2 && _geyserTimer <= 0f) next = Pattern.Geyser;
-            else if (distance <= _swingRadius * 0.85f) next = Pattern.Swing;
+            else if (distance <= _swingReach + _swingRadius * 0.6f) next = Pattern.Swing;
             else next = Pattern.Ring;
             if (next == _lastPattern && _repeat >= _maxRepeat && !_hooked && (next == Pattern.Swing || next == Pattern.Ring))
                 next = next == Pattern.Swing ? Pattern.Ring : Pattern.Swing;
@@ -197,7 +197,7 @@ namespace AThousandDawns.Enemies
             if (IsTransitioning) return;
             Vector3 to = ToPlayer();
             FaceToward(to);
-            if (to.magnitude > _swingRadius * 0.6f) Move(to.normalized * MoveSpeed, dt);
+            if (to.magnitude > _swingReach) Move(to.normalized * MoveSpeed, dt);
         }
 
         // 닻 충격파 · 물기둥 줄은 예고 동안 제자리에 서 있어요
@@ -211,10 +211,25 @@ namespace AThousandDawns.Enemies
 
         protected override List<Vector2> TelegraphShape() => _pattern switch
         {
-            Pattern.Swing => TelegraphShapes.Lunge(_swingRadius, _swingAngle, 0f),
+            Pattern.Swing => SlamShape(), // 몸 앞 무기가 닿을 자리의 원
             Pattern.Hook => TelegraphShapes.Rect(_hookWidth, _hookRange),
             _ => TelegraphShapes.Circle(BodyRadius + 0.3f), // 몸 둘레에 기운이 모여요 (실제 판정은 충격파 고리 · 바닥 예고 원)
         };
+
+        // 유성추가 바닥에 닿는 자리: 몸 앞 swing_reach칸
+        Vector3 SlamPoint()
+        {
+            Vector3 p = transform.position + AimDirection * _swingReach;
+            return new Vector3(p.x, 0f, p.z);
+        }
+
+        // 예고 모양 (몸 기준, +y = 앞): 앞 swing_reach칸을 가운데로 한 원
+        List<Vector2> SlamShape()
+        {
+            var circle = TelegraphShapes.Circle(_swingRadius);
+            for (int i = 0; i < circle.Count; i++) circle[i] += new Vector2(0f, _swingReach);
+            return circle;
+        }
 
         // ── 판정
 
@@ -224,12 +239,17 @@ namespace AThousandDawns.Enemies
             _ringsDone = 0;
             switch (_pattern)
             {
-                case Pattern.Swing:
-                    Director.SpawnBurst(transform.position + AimDirection * (_swingRadius * 0.5f), _swingRadius * 0.4f, AThousandDawns.Combat.BurstKind.Water);
-                    Fx(new FxCue { Kind = FxKind.Swing, At = transform.position, Dir = AimDirection, Radius = _swingRadius, Angle = _swingAngle });
-                    if (HitShapes.InSector(transform.position, AimDirection, _swingRadius, _swingAngle, Player.transform.position, PlayerRadius))
-                        Player.TryReceiveHit(AttackPower * _swingRatio, transform.position, _swingKnockback, Body);
+                case Pattern.Swing: // 유성추 내려찍기 (플레이테스트 12-01: 동작은 손 무기로 바닥을 찍는데, 철구가 따로 부채꼴을 휩쓸어 어색했어요 — 찍는 자리 원으로)
+                {
+                    Vector3 at = SlamPoint();
+                    Director.SpawnBurst(at, _swingRadius, AThousandDawns.Combat.BurstKind.Water);
+                    Fx(new FxCue { Kind = FxKind.Swing, At = at, Dir = AimDirection, Radius = _swingRadius });
+                    Vector3 d = Player.transform.position - at;
+                    d.y = 0f;
+                    if (d.magnitude <= _swingRadius + PlayerRadius)
+                        Player.TryReceiveHit(AttackPower * _swingRatio, at, _swingKnockback, Body);
                     break;
+                }
                 case Pattern.Ring:
                     _ringCenter = new Vector3(transform.position.x, 0f, transform.position.z); // 닻을 내리꽂은 자리
                     LaunchRing();

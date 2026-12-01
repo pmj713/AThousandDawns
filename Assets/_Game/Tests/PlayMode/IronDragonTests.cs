@@ -99,7 +99,7 @@ namespace AThousandDawns.Tests
                     hurt |= rings > 0 && player.Health < player.MaxHealth;
                     named |= boss.AttackName == "닻 충격파";
                     maxActive = Mathf.Max(maxActive, boss.ActiveRings);
-                    if (!player.IsInvulnerable) // 6칸 거리를 지켜요 (휘두르기 · 사슬 당기기 밖)
+                    if (!player.IsInvulnerable) // 6칸 거리를 지켜요 (내려찍기 · 사슬 당기기 밖)
                     {
                         cc.enabled = false;
                         player.transform.position = boss.transform.position + new Vector3(0f, 0f, -6f);

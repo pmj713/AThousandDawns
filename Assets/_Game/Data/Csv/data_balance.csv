@@ -1010,11 +1010,11 @@ irondragon.toughness,6,,수채주 철룡 강인함,몬스터!H66
 irondragon.defense,15%,,수채주 철룡 방어,몬스터!I66
 irondragon.move_speed,2,cell/s,수채주 철룡 이동속도 (철갑 거구),
 irondragon.recovery,0.9,s,철룡 패턴 빈틈,
-irondragon.swing_windup,0.9,s,철룡 유성추 휘두르기 예고,
-irondragon.swing_radius,6,cell,철룡 유성추 휘두르기 반경 (사슬 길이),
-irondragon.swing_angle,140,deg,철룡 유성추 휘두르기 각도,
-irondragon.swing_ratio,1,,철룡 유성추 휘두르기 피해 배율,
-irondragon.swing_knockback,2,cell,철룡 유성추 휘두르기 넉백,
+irondragon.swing_windup,0.9,s,철룡 유성추 내려찍기 예고,
+irondragon.swing_reach,3.5,cell,철룡 유성추 내려찍기: 무기가 바닥에 닿는 자리까지 (몸 앞),플레이테스트 12-01
+irondragon.swing_hit_radius,2.2,cell,철룡 유성추 내려찍기: 내리찍은 자리 둘레 반경,플레이테스트 12-01
+irondragon.swing_ratio,1,,철룡 유성추 내려찍기 피해 배율,
+irondragon.swing_knockback,2,cell,철룡 유성추 내려찍기 넉백,
 irondragon.hook_far,7,cell,철룡 사슬 당기기: 플레이어가 이보다 멀리,
 irondragon.hook_delay,2,s,철룡 사슬 당기기: 멀리 있는 시간이 이만큼이면,
 irondragon.hook_windup,0.7,s,철룡 사슬 당기기 예고 (직선),

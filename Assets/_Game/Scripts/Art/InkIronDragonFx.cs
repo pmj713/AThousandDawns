@@ -11,7 +11,7 @@ namespace AThousandDawns.Art
     //   유성추 내려찍기: 바닥에 철구 그림자가 짙어지고, 마지막에 쇠사슬 달린 철구가 하늘에서 떨어져 → 땅이 갈라지고 돌이 튀어요.
     //   물기둥: 바닥 물결이 커지다가 물기둥이 솟구쳤다 무너져요.
     //   사슬 당기기: 쇠사슬이 직선으로 뻗었다 감겨요. 걸렸으면 사슬 끝이 플레이어에게 붙은 채 끌려와요.
-    //   유성추 휘두르기: 사슬 달린 철구가 앞 부채꼴을 크게 휩쓸어요.
+    //   유성추 내려찍기: 손 무기가 닿은 몸 앞 자리에서 땅이 갈라지고 돌 · 흙먼지가 튀어요.
     //   2페이즈 전환: 배가 부서져 나뭇조각이 튀고 물보라가 일어요.
     //   물길("물길" 원판): 불투명한 청록 원판을 숨기고 출렁이는 물 표면을 깔아요.
     // 그림: RiverFx(Ripple · Splash · Whirlpool · ChainTile), TempleFx(Rock), SkillFx(QuakeRing).
@@ -188,32 +188,19 @@ namespace AThousandDawns.Art
             });
         }
 
-        // ── 유성추 휘두르기
+        // ── 유성추 내려찍기 (플레이테스트 12-01: 동작은 손 무기로 바닥을 찍어서, 따로 날아가 부채꼴을 휩쓸던 철구를 뺐어요)
+        //   무기가 닿은 자리(c.At)에서 땅이 갈라지고 돌 · 흙먼지가 튀어요
 
         void Swing(IronDragonBrain boss, IronDragonBrain.FxCue c)
         {
-            Vector3 dir = c.Dir; dir.y = 0f;
-            dir = dir.sqrMagnitude > 1e-4f ? dir.normalized : Vector3.forward;
-            float half = Mathf.Max(30f, c.Angle) * 0.5f, reach = Mathf.Max(2f, c.Radius) * 0.9f;
-            var chain = Chain();
-            var ball = Upright(_rock, c.At, 0.9f, 7);
-            if (ball != null) ball.color = Iron;
-            float t = 0f, last = -half;
-            _live.Add(dt =>
+            float r = Mathf.Max(1f, c.Radius);
+            Crack(c.At, r * 1.6f);
+            for (int i = 0; i < 6; i++) Debris(c.At + Vector3.up * 0.3f, UnityEngine.Random.Range(0.2f, 0.4f), Iron);
+            for (int i = 0; i < 6; i++)
             {
-                t += dt;
-                float k = Mathf.Clamp01(t / 0.28f);
-                float ang = Mathf.Lerp(-half, half, 1f - (1f - k) * (1f - k));
-                Vector3 hand = (boss != null ? boss.transform.position : c.At) + Vector3.up * 1.6f;
-                Vector3 at = hand + Quaternion.Euler(0f, ang, 0f) * dir * reach + Vector3.down * 0.9f;
-                if (ball != null) { ball.transform.parent.position = at; ball.transform.Rotate(0f, 0f, 1000f * dt, Space.Self); }
-                if (chain != null) SetChain(chain, hand, at);
-                if (Mathf.Abs(ang - last) > 18f) { last = ang; Dust(new Vector3(at.x, 0f, at.z)); } // 휩쓸고 간 자리 먼지
-                if (k < 1f) return true;
-                if (chain != null) Destroy(chain.gameObject);
-                if (ball != null) Destroy(ball.transform.parent.gameObject);
-                return false;
-            });
+                float a = i / 6f * Mathf.PI * 2f;
+                Dust(c.At + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * r * 0.7f);
+            }
         }
 
         // ── 2페이즈: 배가 부서져요
