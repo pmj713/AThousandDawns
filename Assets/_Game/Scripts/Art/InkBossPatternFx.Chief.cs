@@ -58,7 +58,7 @@ namespace AThousandDawns.Art
         // 마법진 그림: 한 장(저주 원) + 가운데에서 네 칸으로 자른 넷 (대마법진, 칸 번호 = 게임과 같아요: 0 x−z− · 1 x+z− · 2 x−z+ · 3 x+z+)
         static bool LoadSigil()
         {
-            if (_sigilLoaded) return _sigilFull != null;
+            if (_sigilLoaded && (_sigilFull != null || Resources.Load<Texture2D>("GoblinChiefFx/Sigil") == null)) return _sigilFull != null; // Play를 다시 눌러도 (도메인을 다시 읽지 않아 정적 값이 남아요) 지난 Play에서 만든 재질 · 그림은 지워져 있어요 → 다시 만들어요
             _sigilLoaded = true;
             var tex = Resources.Load<Texture2D>("GoblinChiefFx/Sigil");
             if (tex == null) return false;

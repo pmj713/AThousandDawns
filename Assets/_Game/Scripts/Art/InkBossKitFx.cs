@@ -406,7 +406,7 @@ namespace AThousandDawns.Art
 
         static void Load()
         {
-            if (_loaded) return;
+            if (_loaded && _lineMat != null) return; // Play를 다시 눌러도 (도메인을 다시 읽지 않아 정적 값이 남아요) 지난 Play에서 만든 재질 · 그림은 지워져 있어요 → 다시 만들어요
             _loaded = true;
             _rock = Resources.Load<Sprite>("TempleFx/Rock");
             _ring = Resources.Load<Sprite>("PouchFx/Ring");

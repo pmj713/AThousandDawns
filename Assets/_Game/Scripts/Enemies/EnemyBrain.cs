@@ -234,7 +234,11 @@ namespace AThousandDawns.Enemies
             AimDirection = Facing;
             Attack.Start(WindupTime + Status.WindupExtra, ActiveTime, RecoveryTime); // 눈송이 수정: 둔화 3중첩이면 예고가 길어짐
             OnAttackStarted();
-            if (WindupTelegraph) Telegraph.Show(TelegraphShape(), RadialTelegraph);
+            if (WindupTelegraph)
+            {
+                var shape = TelegraphShape();
+                Telegraph.Show(shape, RadialTelegraph || IsRing(shape)); // 원형 예고는 모두 가운데부터 차올라 다 차면 판정 (플레이테스트 12-01: 앞쪽으로 차던 원이 있었어요)
+            }
             if (Rank != EnemyRank.Normal) Sfx.Play(SfxId.Telegraph, 0.6f); // 예고 소리는 정예·살수·고수·보스만 (졸개가 여럿이면 겹쳐서)
             UpdateTelegraph();
         }
@@ -273,6 +277,16 @@ namespace AThousandDawns.Enemies
         protected virtual float TrackStopDistance => AttackRange;
 
         protected virtual void UpdateTelegraph() => Telegraph.SetPose(transform.position, AimDirection);
+
+        // 예고 모양이 예고 자리(원점)를 가운데로 한 원인가 (TelegraphShapes.Circle)
+        static bool IsRing(List<Vector2> shape)
+        {
+            if (shape == null || shape.Count < 8) return false;
+            float r = shape[0].magnitude;
+            if (r < 1e-3f) return false;
+            foreach (var p in shape) if (Mathf.Abs(p.magnitude - r) > r * 0.02f) return false;
+            return true;
+        }
 
         // ── 공용 도우미
 

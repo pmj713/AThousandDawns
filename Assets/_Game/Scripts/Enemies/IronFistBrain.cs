@@ -404,6 +404,7 @@ namespace AThousandDawns.Enemies
         //   그래야 몸이 땅에 닿는 순간 = 판정 · 내려찍는 소리 · 흙먼지가 한꺼번에 나요 (예전엔 소리가 먼저 나고 몸이 0.3초 뒤에 닿았어요)
         protected override void TickWindup(float dt, bool tracking)
         {
+            if (_pattern == Pattern.Jab && Melee == MeleeKind.Star) return; // 오우거 6갈래: 예고가 뜬 자리 · 방향 그대로 (플레이테스트 12-01: 플레이어를 따라 별이 돌았어요)
             base.TickWindup(dt, tracking);
             if (_pattern == Pattern.Leap && !_leapDescending && Attack.WindupLeft <= _leapAir) BeginLeapDescent(Attack.WindupLeft);
         }

@@ -203,15 +203,20 @@ namespace AThousandDawns.Enemies
         // 닻 충격파 · 물기둥 줄은 예고 동안 제자리에 서 있어요
         protected override void TickWindup(float dt, bool tracking)
         {
-            if (_pattern == Pattern.Swing && tracking) FaceToward(ToPlayer());
-            else if (_pattern == Pattern.Hook && tracking) base.TickWindup(dt, tracking);
+            if (_pattern == Pattern.Hook && tracking) base.TickWindup(dt, tracking); // 내려찍기는 예고가 뜬 자리 그대로 (플레이테스트 12-01: 플레이어를 따라 원이 움직였어요)
+        }
+
+        protected override void UpdateTelegraph()
+        {
+            base.UpdateTelegraph();
+            if (_pattern == Pattern.Swing && Telegraph != null) Telegraph.SetPose(SlamPoint(), AimDirection); // 무기가 닿을 자리를 가운데로
         }
 
         // ── 예고
 
         protected override List<Vector2> TelegraphShape() => _pattern switch
         {
-            Pattern.Swing => SlamShape(), // 몸 앞 무기가 닿을 자리의 원
+            Pattern.Swing => TelegraphShapes.Circle(_swingRadius), // 몸 앞 무기가 닿을 자리의 원 (UpdateTelegraph가 그 자리에, 가운데부터 차올라요)
             Pattern.Hook => TelegraphShapes.Rect(_hookWidth, _hookRange),
             _ => TelegraphShapes.Circle(BodyRadius + 0.3f), // 몸 둘레에 기운이 모여요 (실제 판정은 충격파 고리 · 바닥 예고 원)
         };
@@ -221,14 +226,6 @@ namespace AThousandDawns.Enemies
         {
             Vector3 p = transform.position + AimDirection * _swingReach;
             return new Vector3(p.x, 0f, p.z);
-        }
-
-        // 예고 모양 (몸 기준, +y = 앞): 앞 swing_reach칸을 가운데로 한 원
-        List<Vector2> SlamShape()
-        {
-            var circle = TelegraphShapes.Circle(_swingRadius);
-            for (int i = 0; i < circle.Count; i++) circle[i] += new Vector2(0f, _swingReach);
-            return circle;
         }
 
         // ── 판정

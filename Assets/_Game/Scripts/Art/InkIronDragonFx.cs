@@ -380,7 +380,7 @@ namespace AThousandDawns.Art
 
         static void Load()
         {
-            if (_loaded) return;
+            if (_loaded && (_chainMat != null || Resources.Load<Texture2D>("RiverFx/ChainTile") == null)) return; // Play를 다시 눌러도 (도메인을 다시 읽지 않아 정적 값이 남아요) 지난 Play에서 만든 재질 · 그림은 지워져 있어요 → 다시 만들어요
             _loaded = true;
             _ripple = Resources.Load<Sprite>("RiverFx/Ripple");
             _splash = Resources.Load<Sprite>("RiverFx/Splash");
