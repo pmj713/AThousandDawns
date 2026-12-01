@@ -58,6 +58,7 @@ namespace AThousandDawns.Enemies
         public CharacterController BodyCollider => Controller;
         public float Height => Controller != null ? Controller.height : 1.6f;
         public EnemyAttackTimeline.Phase AttackPhase => Attack.Current;
+        public float AttackWindupLeft => Attack.WindupLeft;   // 아트: 내려찍는 동작을 판정 순간에 맞춰 미리 휘둘러요
         public bool HasToken => _tokens != null && _tokens.Holds(this);
         public bool IsStunned => _stunTimer > 0f;
         public bool IsDead => _dead;

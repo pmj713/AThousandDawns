@@ -32,6 +32,7 @@ namespace AThousandDawns.Enemies
         float _scatterLeft, _restLeft; // 내리치기까지 남은 예고 · 숨 고르는 시간
         Telegraph _ring;
 
+        public float SlamLeft => _scatterLeft; // 아트: 바위 뿌리기 예고 동안 몽둥이를 치켜들었다가 내리치는 순간에 맞춰 휘둘러요
         public bool IsTired => Phase >= 2;
         public bool IsEnraged => IsTired; // 아트(머리 김)가 읽는 이름 — 지친 타이밍도 2페이즈라 그대로 둬요
 

@@ -114,6 +114,16 @@ namespace AThousandDawns.Art
         float _oneShotUntil;           // 등장(Intro·Spawn)을 그대로 재생하는 중 (그 사이 움직이기 시작하면 달리기로 넘겨요)
 
         [SerializeField] float raiseBlend = 0.2f;   // 치켜드는 데 걸리는 시간
+        // 내려찍는 클립의 (내리치기 시작, 땅에 닿음) 초 (상태 빠르기 1 기준). 앞부분이 치켜든 채 멈춰 있는 클립을 판정 순간 처음부터 틀면
+        //   무기가 이펙트 · 소리보다 늦게 닿아요 (플레이테스트 12-01: 오우거 몽둥이가 0.4초 늦었어요).
+        //   예고 동안 내리치기 직전 자세에서 멈춰 있다가, 판정까지 (닿음 − 시작)초 남으면 휘둘러 판정 순간 땅에 닿게 해요
+        static readonly Dictionary<string, (float start, float impact)> Strikes = new Dictionary<string, (float, float)>
+        {
+            ["OverheadSmash"] = (0.28f, 0.39f),   // 오우거 몽둥이 내려찍기 · 바위 뿌리기 (클립을 재어 봤어요)
+        };
+        float _strikeLead;             // >0: 예고가 이만큼 남으면 휘둘러요
+        OgreBrain _ogre;               // 바위 뿌리기 (공격 단계 밖의 내리치기)
+        bool _slamRaised;
         EnemyBrain _brain;
         Animator _animator;
         EnemyAttackTimeline.Phase _last;
@@ -321,7 +331,7 @@ namespace AThousandDawns.Art
                 EnemyBrain.BossVolley += OnBossVolley;
                 EnemyBrain.BossLeapStarted += OnLeapStarted;
                 EnemyBrain.BossLeapLanded += OnLeapLanded;
-                if (brain is OgreBrain) OgreBrain.RockThrown += OnRockThrown;
+                if (brain is OgreBrain ogre && animator.HasState(0, Animator.StringToHash("OverheadSmash"))) { _ogre = ogre; OgreBrain.RockThrown += OnRockThrown; }
                 if (brain is DeathKnightBrain) DeathKnightBrain.CurseWave += OnCurseWave;
                 // 보스·고수 패턴 개편: 공격과 따로 오는 신호마다 손짓 동작
                 if (brain is NokrimBrain) NokrimBrain.BambooFall += OnBambooFall;
@@ -400,6 +410,7 @@ namespace AThousandDawns.Art
             TickPreLeap();
             if (_arcing) TickArc();
             if (_emergeFade) TickEmerge();
+            if (_ogre != null) TickOgreSlam();
             if (Time.time < _holdUntil) return;   // 한 번 트는 동작(스켈레톤 다시 일어남·보스 견제·도약) 동안은 그 동작만
             // 방패병: 대시 공격으로 방패가 부서지면 방패 소품을 감춰요
             if (_shieldBrain != null && !_shieldHidden && _shieldBrain.ShieldBroken)
@@ -537,7 +548,13 @@ namespace AThousandDawns.Art
                         _move = PickMove();
                         // 첫 자세(치켜듦)에서 멈추거나, 나팔·붕산권은 그대로 재생해요
                         _animator.SetFloat(AttackSpeedId, _move.mode == InkEnemyModels.MoveMode.Play ? 1f : 0f);
-                        Play(string.IsNullOrEmpty(_move.ready) ? _move.state : _move.ready, raiseBlend);
+                        _strikeLead = 0f;
+                        if (_move.mode == InkEnemyModels.MoveMode.Swing && string.IsNullOrEmpty(_move.ready) && Strikes.TryGetValue(_move.state, out var strike))
+                        {
+                            _animator.CrossFadeInFixedTime(Animator.StringToHash(_move.state), raiseBlend, 0, strike.start);
+                            _strikeLead = strike.impact - strike.start;
+                        }
+                        else Play(string.IsNullOrEmpty(_move.ready) ? _move.state : _move.ready, raiseBlend);
                         _swung = false;
                         _moving = false;
                         break;
@@ -562,6 +579,11 @@ namespace AThousandDawns.Art
                         break;
                 }
                 _last = phase;
+            }
+            if (_strikeLead > 0f)
+            {
+                if (phase != EnemyAttackTimeline.Phase.Windup) _strikeLead = 0f;
+                else if (_brain.AttackWindupLeft <= _strikeLead) { _animator.SetFloat(AttackSpeedId, 1f); _strikeLead = 0f; }   // 판정 순간 땅에 닿게 미리 내리쳐요
             }
             if (_moving && (_brain.IsStunned || _brain.IsDead))
             {
@@ -983,7 +1005,32 @@ namespace AThousandDawns.Art
 
         void OnRockThrown(OgreBrain ogre)
         {
-            if (ogre == _brain) PlayHeld("Volley", 0.6f);
+            if (ogre != _brain) return;
+            _slamRaised = false;
+            _holdUntil = Time.time + 0.6f;   // 내리친 몽둥이를 끝까지 (예고 동안 치켜든 동작이 이어져요, TickOgreSlam)
+        }
+
+        // 바위 뿌리기: 예고 동안 몽둥이를 치켜들고 멈춰 있다가, 내리치는 순간(SlamLeft 0)에 땅에 닿게 미리 휘둘러요 (플레이테스트 12-01:
+        //   전엔 내리친 뒤에야 던지기 동작을 틀어서 균열 · 소리가 먼저 났어요). 얼어 취소되면 대기로
+        void TickOgreSlam()
+        {
+            if (_brain.IsDead)   // 쓰러지는 동작은 MakeCorpse가 (붙잡아 둔 자세 · 빠르기만 풀어요)
+            {
+                if (_slamRaised) { _slamRaised = false; _holdUntil = 0f; _animator.SetFloat(AttackSpeedId, 1f); }
+                return;
+            }
+            float left = _ogre.SlamLeft;
+            var strike = Strikes["OverheadSmash"];
+            if (left > 0f && !_slamRaised)
+            {
+                _slamRaised = true;
+                _animator.SetFloat(AttackSpeedId, 0f);
+                _animator.CrossFadeInFixedTime(Animator.StringToHash("OverheadSmash"), raiseBlend, 0, strike.start);
+                _holdUntil = float.MaxValue;
+            }
+            if (!_slamRaised) return;
+            if (left > 0f && left <= strike.impact - strike.start) _animator.SetFloat(AttackSpeedId, 1f);
+            else if (left <= 0f) { _slamRaised = false; _holdUntil = 0f; _animator.SetFloat(AttackSpeedId, 1f); _animator.CrossFadeInFixedTime(IdleState, 0.15f, 0); }   // 내리치지 못하고 끝남 (얼음)
         }
 
         void OnLeapStarted(EnemyBrain boss, Vector3 from, Vector3 to)
