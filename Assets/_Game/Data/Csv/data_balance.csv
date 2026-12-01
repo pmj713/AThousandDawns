@@ -1294,8 +1294,10 @@ ogre.jab_gap,0.35,s,오우거 (jab_gap),차원 겹침 개편
 ogre.rock_ratio,0.8,,오우거 (rock_ratio),차원 겹침 개편
 ogre.rock_radius,1.3,cell,오우거 (rock_radius),차원 겹침 개편
 ogre.rock_fall,0.8,s,오우거 (rock_fall),차원 겹침 개편
-ogre.melee_length,4,cell,몽둥이 내려찍기 길이,보스 패턴 개편
-ogre.melee_width,1.4,cell,몽둥이 내려찍기 폭,보스 패턴 개편
+ogre.star_reach,2,cell,몽둥이 내려찍기: 몽둥이가 닿는 자리 (몸 앞),플레이테스트 12-01
+ogre.star_rays,6,,몽둥이 내려찍기: 찍은 자리에서 뻗는 직선 갈래 수 (첫 갈래가 앞 · 같은 간격),플레이테스트 12-01
+ogre.star_length,6,cell,몽둥이 내려찍기: 갈래 하나의 길이,플레이테스트 12-01
+ogre.star_width,1.2,cell,몽둥이 내려찍기: 갈래 하나의 폭,플레이테스트 12-01
 ogre.scatter_interval,6,s,바위 뿌리기 간격 (거리와 상관없이 · 땅울림 도약 · 바위 던지기 대신),플레이테스트 11-30
 ogre.scatter_windup,1,s,바위 뿌리기 예고 (몸 둘레 원이 차올라요 · 그동안 멈춰 서요),플레이테스트 11-30
 ogre.scatter_radius,2.5,cell,바위 뿌리기 내리치기 반경 (가까이 견제),플레이테스트 11-30

@@ -18,7 +18,8 @@ namespace AThousandDawns.Art
     //   철권 계열 (IronFistBrain): 잡아 던지기 (Grabbed) 잡는 자리 먼지 + 내동댕이친 자리 흙먼지 고리
     //         먼 거리 도약 (FarLeaped): 오우거 땅울림 = 흙빛 진동 고리 셋 · 데스나이트 어둠 걸음 = 그림자 웅덩이 → 청록 그림자가 솟아요
     //   주술 족장 (GoblinChiefBrain): 저주 화염구 · 연기 순간이동 · 저주 연쇄 · 대마법진 — InkBossPatternFx.Chief.cs
-    //   오우거: 분노 (Enraged) 머리에서 김이 확 터지고 2페이즈 동안 이따금 김이 뿜어져요 · 내려찍기 (가까운 Quake) 바닥 균열
+    //   오우거: 분노 (Enraged) 머리에서 김이 확 터지고 2페이즈 동안 이따금 김이 뿜어져요 · 바위 뿌리기 땅치기 (가까운 Quake) 바닥 균열
+//         몽둥이 내려찍기 (IronFistBrain.StarSlammed): 찍은 자리에서 판정 갈래마다 땅이 쩍 갈라져 뻗어 나가요
     //   데스나이트 망령 기병 (SpectralRide): 청록 유령 말이 줄을 따라 질주하며 유령불 자국을 남겨요
     //   다크 엘프: 그림자 숨기 (Vanished · Emerged) 보랏빛 연기 · 난무 (DanceCut) 초록 독 방울 (은보라 궤적은 InkSwingFx)
     // 그림: FxArt/InkMist (부드러운 빛), PouchFx/Ring (고리).
@@ -61,6 +62,8 @@ namespace AThousandDawns.Art
             IronFistBrain.FarLeapDescending -= OnFarLeapDescending;
             IronFistBrain.FarLeapDescending += OnFarLeapDescending;
             InitChief();
+            IronFistBrain.StarSlammed -= OnStarSlammed;
+            IronFistBrain.StarSlammed += OnStarSlammed;
             OgreBrain.Enraged -= OnOgreEnraged;
             OgreBrain.Enraged += OnOgreEnraged;
             DeathKnightBrain.SpectralRide -= OnRide;
@@ -867,6 +870,62 @@ namespace AThousandDawns.Art
                     _host.Cracks(at, Mathf.Max(1.5f, radius));
                     return;
                 }
+        }
+
+        // 오우거 몽둥이 내려찍기 (플레이테스트 12-01): 찍은 자리에서 판정 갈래(첫 갈래가 앞)를 따라 지그재그 균열이 0.15초에 끝까지 뻗고,
+        //   갈라진 틈에서 주황 열기 · 흙먼지가 솟았다가 1.4초에 걸쳐 사라져요
+        static void OnStarSlammed(IronFistBrain boss, Vector3 at, Vector3 forward, int rays, float length, float width) => Host().StarCracks(at, forward, rays, length, width);
+
+        void StarCracks(Vector3 at, Vector3 forward, int rays, float length, float width)
+        {
+            at.y = 0f;
+            forward = Flat(forward);
+            const int points = 9;
+            var lines = new List<LineRenderer>();
+            var glows = new List<LineRenderer>();
+            var paths = new List<Vector3[]>();
+            for (int i = 0; i < rays; i++)
+            {
+                Vector3 dir = Quaternion.Euler(0f, i * 360f / rays, 0f) * forward;
+                Vector3 side = new Vector3(dir.z, 0f, -dir.x);
+                var path = new Vector3[points];
+                for (int p = 0; p < points; p++)
+                {
+                    float f = p / (points - 1f);
+                    float jag = p == 0 ? 0f : UnityEngine.Random.Range(-0.3f, 0.3f) * width;
+                    path[p] = at + dir * (length * f) + side * jag + Vector3.up * 0.04f;
+                }
+                var glow = Line(new Color(1f, 0.45f, 0.1f, 0.7f), width * 0.55f, points);   // 틈 속 열기 (판정 폭에 가깝게)
+                glow.widthCurve = new AnimationCurve(new Keyframe(0f, 1f), new Keyframe(1f, 0.35f));
+                var lr = Line(new Color(0.18f, 0.09f, 0.04f, 1f), width * 0.28f, points);     // 검게 갈라진 틈
+                lr.widthCurve = new AnimationCurve(new Keyframe(0f, 1f), new Keyframe(1f, 0.2f));
+                lines.Add(lr); glows.Add(glow); paths.Add(path);
+                for (int k = 1; k <= 3; k++) Dust(at + dir * (length * k / 3.5f), width * 0.5f, Earth);   // 갈래를 따라 흙먼지
+            }
+            SpriteRenderer heat = _glow != null ? FlatSprite(_glow, at, width * 3f, 0f, 0.03f, 3, new Color(1f, 0.5f, 0.15f, 0.7f)) : null;
+            float t = 0f;
+            _live.Add(dt =>
+            {
+                t += dt;
+                float reach = Mathf.Clamp01(t / 0.15f) * (points - 1);   // 가운데에서 끝으로 뻗어요
+                for (int i = 0; i < lines.Count; i++)
+                    for (int p = 0; p < points; p++)
+                    {
+                        Vector3 pos = p <= reach ? paths[i][p] : Vector3.Lerp(paths[i][Mathf.FloorToInt(reach)], paths[i][Mathf.Min(points - 1, Mathf.FloorToInt(reach) + 1)], reach - Mathf.Floor(reach));
+                        if (lines[i] != null) lines[i].SetPosition(p, pos);
+                        if (glows[i] != null) glows[i].SetPosition(p, pos + Vector3.down * 0.01f);
+                    }
+                float a = 1f - Mathf.Clamp01((t - 0.8f) / 0.6f);
+                float g = 0.7f * (1f - Mathf.Clamp01((t - 0.2f) / 0.7f));
+                foreach (var lr in lines) if (lr != null) lr.startColor = lr.endColor = new Color(0.18f, 0.09f, 0.04f, a);
+                foreach (var lr in glows) if (lr != null) lr.startColor = lr.endColor = new Color(1f, 0.45f, 0.1f, g);
+                if (heat != null) heat.color = new Color(1f, 0.5f, 0.15f, 0.7f * (1f - Mathf.Clamp01(t / 0.6f)));
+                if (t < 1.4f) return true;
+                foreach (var lr in lines) if (lr != null) Destroy(lr.gameObject);
+                foreach (var lr in glows) if (lr != null) Destroy(lr.gameObject);
+                if (heat != null) Destroy(heat.gameObject);
+                return false;
+            });
         }
 
         void Cracks(Vector3 at, float radius)

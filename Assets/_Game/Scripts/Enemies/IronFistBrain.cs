@@ -32,7 +32,7 @@ namespace AThousandDawns.Enemies
         protected virtual string FarLeapName => "도약";
 
         // ── 자리 바꿔 끼우기 (이어받는 쪽)
-        protected enum MeleeKind { Jab, Sweep, Overhead, TwinRect }
+        protected enum MeleeKind { Jab, Sweep, Overhead, TwinRect, Star } // Star: 오우거 몽둥이 내려찍기 (찍은 자리에서 직선 여러 갈래, 플레이테스트 12-01)
         protected enum SpecialKind { Grab, None }
         protected enum FarKind { Charge, Leap, None } // None: 먼 거리 전용 수 없이 다가가며 TryMidRange (오우거, 플레이테스트 11-30)
         protected virtual MeleeKind Melee => MeleeKind.Jab;
@@ -46,6 +46,8 @@ namespace AThousandDawns.Enemies
         float _closeDistance, _farDistance, _decisionPause, _transitionTime, _phase2Ratio;
         float _jabWindup, _jabRecovery, _jabRatio, _jabRadius, _jabAngle, _jabGap, _jabLunge;
         float _meleeLength, _meleeWidth;
+        float _starReach, _starLength, _starWidth;
+        int _starRays;
         float _grabWindup, _grabRecovery, _grabRatio, _grabRadius, _grabAngle, _grabThrow, _grabInterval, _grabRange;
         float _chargeWindup, _chargeRatio, _chargeSpeed, _chargeWidth, _chargeKnockback, _chargeMax, _stun, _p2Stun;
         float _leapWindup, _leapRadius, _leapRatio, _leapRecovery, _leapInterval, _leapTimer, _leapAir;
@@ -62,7 +64,8 @@ namespace AThousandDawns.Enemies
         const float MaxChargeStep = 0.25f;
 
         public static event System.Action<IronFistBrain, Vector3, Vector3> Grabbed;  // 잡아 던짐 (보스, 잡은 자리, 던진 방향)
-        public static event System.Action<IronFistBrain, Vector3> FistWave;         // 권풍을 쏨 (보스, 방향)
+        public static event System.Action<IronFistBrain, Vector3, Vector3, int, float, float> StarSlammed; // 몽둥이 내려찍기 (보스, 찍은 자리, 첫 갈래 방향, 갈래 수, 길이, 폭) (아트: 갈래마다 땅이 갈라져요)
+        public static event System.Action<IronFistBrain, Vector3> FistWave;        // 권풍을 쏨 (보스, 방향)
         public static event System.Action<IronFistBrain, Vector3, Vector3> FarLeaped; // 먼 거리 도약이 땅에 닿음 = 판정·소리 (보스, 떠난 자리, 내려앉은 자리)
         public static event System.Action<IronFistBrain, Vector3, Vector3, float> FarLeapDescending; // 내려앉기 시작 (보스, 떠난 자리, 내려앉을 자리, 땅에 닿기까지 초) (아트: 이 시간 동안 내려와 판정 순간 땅에 닿아요)
 
@@ -74,7 +77,7 @@ namespace AThousandDawns.Enemies
         public override EnemyRank Rank => EnemyRank.Master;
         protected override bool FreezeBlocked => IsTransitioning;
         protected override float DeathDelay => 1f;
-        protected override bool RadialTelegraph => _pattern == Pattern.Leap;
+        protected override bool RadialTelegraph => _pattern == Pattern.Leap || (_pattern == Pattern.Jab && Melee == MeleeKind.Star); // 별: 찍는 자리에서 갈래 끝으로 차올라요
         protected override float ActiveTime => _pattern switch
         {
             Pattern.Jab => MeleeHitCount > 1 ? _jabGap * (MeleeHitCount - 1) + 0.1f : 0.1f,
@@ -112,8 +115,13 @@ namespace AThousandDawns.Enemies
             _jabAngle = Tuning("jab_angle", 70f);
             _jabGap = Tuning("jab_gap", 0.35f);
             _jabLunge = Melee == MeleeKind.Jab ? Tuning("jab_lunge", 0.5f) : 0.5f; // 내려찍기(오우거 · 데스나이트)는 전진하지 않아요 (키도 없어요)
-            _meleeLength = Tuning("melee_length", 3.5f);
-            _meleeWidth = Tuning("melee_width", 1.3f);
+            bool rect = Melee == MeleeKind.Overhead || Melee == MeleeKind.TwinRect, star = Melee == MeleeKind.Star;
+            _meleeLength = rect ? Tuning("melee_length", 3.5f) : 3.5f;
+            _meleeWidth = rect ? Tuning("melee_width", 1.3f) : 1.3f;
+            _starReach = star ? Tuning("star_reach", 2f) : 2f;
+            _starLength = star ? Tuning("star_length", 6f) : 6f;
+            _starWidth = star ? Tuning("star_width", 1.2f) : 1.2f;
+            _starRays = star ? Mathf.Max(2, Mathf.RoundToInt(Tuning("star_rays", 6f))) : 6;
             // 쓰지 않는 수의 키는 읽지 않아요 (시트에 없으면 GameConfig가 경고를 띄워요 — 오우거 · 데스나이트에 잡기 · 돌진 · 권풍 키가 없어요)
             bool grab = Special == SpecialKind.Grab, charge = Far == FarKind.Charge, leap = Far == FarKind.Leap, wave = Kind == EnemyKind.IronFist, rock = Kind == EnemyKind.Ogre;
             _grabWindup = grab ? Tuning("grab_windup", 0.6f) : 0.6f;
@@ -245,6 +253,7 @@ namespace AThousandDawns.Enemies
                     {
                         MeleeKind.Sweep => TelegraphShapes.Lunge(_jabRadius, _jabAngle, 0f),
                         MeleeKind.Overhead or MeleeKind.TwinRect => TelegraphShapes.Rect(_meleeWidth, _meleeLength),
+                        MeleeKind.Star => TelegraphShapes.Star(_starRays, _starWidth, _starLength), // 찍는 자리(UpdateTelegraph)가 가운데
                         _ => TelegraphShapes.Lunge(_jabRadius, _jabAngle, _jabLunge * 2f),
                     };
                 case Pattern.Quake: return TelegraphShapes.Lunge(_grabRadius, _grabAngle, 0f);
@@ -269,6 +278,7 @@ namespace AThousandDawns.Enemies
             }
             base.UpdateTelegraph();
             if (_pattern == Pattern.Leap && Telegraph != null) Telegraph.SetPose(_leapTo, Vector3.forward); // 내려앉을 자리에
+            if (_pattern == Pattern.Jab && Melee == MeleeKind.Star && Telegraph != null) Telegraph.SetPose(StarCenter(), AimDirection); // 몽둥이가 닿을 자리에
         }
 
         float PlannedCharge() =>
@@ -340,7 +350,37 @@ namespace AThousandDawns.Enemies
                 case MeleeKind.TwinRect:
                     if (InFrontRect(_meleeWidth, _meleeLength)) HitPlayer(_jabRatio, HitKnockback);
                     break;
+                case MeleeKind.Star:
+                {
+                    Vector3 at = StarCenter();
+                    Director.SpawnBurst(at, _starWidth, BurstKind.Slam); // 찍은 자리 충격 + 소리 (Quake가 아니라 오우거 둘레 무작위 균열이 안 겹쳐요)
+                    StarSlammed?.Invoke(this, at, AimDirection, _starRays, _starLength, _starWidth);
+                    if (InStar(at)) HitPlayer(_jabRatio, HitKnockback);
+                    break;
+                }
             }
+        }
+
+        // 몽둥이가 닿는 자리: 몸 앞 star_reach칸
+        Vector3 StarCenter()
+        {
+            Vector3 p = transform.position + AimDirection * _starReach;
+            return new Vector3(p.x, 0f, p.z);
+        }
+
+        // 찍은 자리에서 star_rays갈래 (첫 갈래가 앞) 직선 중 하나라도 플레이어에 닿나
+        bool InStar(Vector3 at)
+        {
+            Vector3 rel = Player.transform.position - at;
+            rel.y = 0f;
+            for (int i = 0; i < _starRays; i++)
+            {
+                Vector3 dir = Quaternion.Euler(0f, i * 360f / _starRays, 0f) * AimDirection;
+                float along = Vector3.Dot(rel, dir);
+                float side = Mathf.Abs(Vector3.Dot(rel, new Vector3(dir.z, 0f, -dir.x)));
+                if (along >= -PlayerRadius && along <= _starLength + PlayerRadius && side <= _starWidth * 0.5f + PlayerRadius) return true;
+            }
+            return false;
         }
 
         bool InFrontRect(float width, float length)

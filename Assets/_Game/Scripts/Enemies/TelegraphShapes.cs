@@ -43,5 +43,22 @@ namespace AThousandDawns.Enemies
             float w = width * 0.5f;
             return new List<Vector2> { new Vector2(-w, 0f), new Vector2(-w, length), new Vector2(w, length), new Vector2(w, 0f) };
         }
+
+        // 별: 가운데에서 rays갈래로 뻗은 폭 width, 길이 length 직선 (첫 갈래가 앞, 오우거 몽둥이 내려찍기). 가운데 기준 별 모양이라 부채꼴로 채워져요
+        public static List<Vector2> Star(int rays, float width, float length)
+        {
+            var points = new List<Vector2>(rays * 3);
+            float half = Mathf.PI / rays, w = width * 0.5f, inner = w / Mathf.Sin(half);
+            for (int i = 0; i < rays; i++)
+            {
+                float a = i * 2f * half;
+                var d = new Vector2(Mathf.Sin(a), Mathf.Cos(a));
+                var s = new Vector2(d.y, -d.x);
+                points.Add(d * length - s * w);
+                points.Add(d * length + s * w);
+                points.Add(new Vector2(Mathf.Sin(a + half), Mathf.Cos(a + half)) * inner); // 이웃 갈래와 만나는 안쪽 모서리
+            }
+            return points;
+        }
     }
 }

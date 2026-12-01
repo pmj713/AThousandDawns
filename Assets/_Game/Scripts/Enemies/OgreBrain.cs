@@ -4,7 +4,7 @@ using UnityEngine;
 namespace AThousandDawns.Enemies
 {
     // 오우거 (차원 겹침, 판타지 지역 보스): 철권 마웅과 같은 규칙에 덩치만 커요 (보스 칸, 50%에서 2페이즈). 패턴은 겹치지 않게 저만의 것:
-    //   몽둥이 내려찍기 (가까울 때): 앞 좁고 긴 직선 한 방 (무거움)
+    //   몽둥이 내려찍기 (가까울 때, 플레이테스트 12-01): 몸 앞 star_reach칸을 내려찍어 그 자리에서 star_rays갈래(6) 직선이 star_length칸씩 갈라져요
     //   바위 뿌리기 (거리와 상관없이 ogre.scatter_interval마다, 플레이테스트 11-30: 땅울림 도약 · 바위 던지기를 대신해요):
     //     몽둥이로 땅을 내리쳐 둘레 scatter_radius칸이 울리고 (가까이 견제), 하늘로 흩뿌린 바위 scatter_rocks개가
     //     플레이어 자리와 그 둘레에 떨어져요 (멀리 견제). 내리친 뒤 잠깐 숨을 골라요
@@ -16,7 +16,7 @@ namespace AThousandDawns.Enemies
         public override EnemyRank Rank => EnemyRank.Boss;
         protected override float DeathDelay => 1.5f;
         protected override string JabName => "몽둥이 내려찍기";
-        protected override MeleeKind Melee => MeleeKind.Overhead;
+        protected override MeleeKind Melee => MeleeKind.Star; // 찍은 자리에서 6갈래 땅 가르기 (플레이테스트 12-01)
         protected override SpecialKind Special => SpecialKind.None;
         protected override FarKind Far => FarKind.None; // 땅울림 도약은 뺐어요
         protected override float RecoveryP2 => _tiredRecovery;
