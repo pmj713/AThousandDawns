@@ -116,7 +116,8 @@ namespace AThousandDawns.Art
         [SerializeField] float raiseBlend = 0.2f;   // 치켜드는 데 걸리는 시간
         // 내려찍는 클립의 (내리치기 시작, 땅에 닿음) 초 (상태 빠르기 1 기준). 앞부분이 치켜든 채 멈춰 있는 클립을 판정 순간 처음부터 틀면
         //   무기가 이펙트 · 소리보다 늦게 닿아요 (플레이테스트 12-01: 오우거 몽둥이가 0.4초 늦었어요).
-        //   예고 동안 내리치기 직전 자세에서 멈춰 있다가, 판정까지 (닿음 − 시작)초 남으면 휘둘러 판정 순간 땅에 닿게 해요
+        //   예고 동안 내리치기 직전 자세에서 멈춰 있다가, 판정까지 (닿음 − 시작)초 남으면 휘둘러 판정 순간 땅에 닿게 해요.
+        //   휘두르는 동안엔 매 프레임 (남은 동작 ÷ 남은 예고)로 빠르기를 맞춰요 (12-03: 둔화 · 지휘로 적의 시간만 느려지거나 빨라지면 무기가 먼저 닿았어요)
         static readonly Dictionary<string, (float start, float impact)> Strikes = new Dictionary<string, (float, float)>
         {
             ["OverheadSmash"] = (0.28f, 0.39f),   // 오우거 몽둥이 내려찍기 · 바위 뿌리기 (클립을 재어 봤어요)
@@ -127,7 +128,9 @@ namespace AThousandDawns.Art
         {
             ["유성추 내려찍기"] = "유성추 휘두르기",   // 플레이테스트 12-01 (12-03: 이름이 안 맞아 철룡이 동작 없이 찍었어요)
         };
-        float _strikeLead;             // >0: 예고가 이만큼 남으면 휘둘러요
+        bool _striking;                // 예고 동안 내려찍는 동작을 판정에 맞춰 흘리는 중
+        int _strikeHash;
+        float _strikeStart, _strikeImpact, _strikeLength;
         OgreBrain _ogre;               // 바위 뿌리기 (공격 단계 밖의 내리치기)
         bool _slamRaised;
         EnemyBrain _brain;
@@ -557,13 +560,8 @@ namespace AThousandDawns.Art
                         _move = PickMove();
                         // 첫 자세(치켜듦)에서 멈추거나, 나팔·붕산권은 그대로 재생해요
                         _animator.SetFloat(AttackSpeedId, _move.mode == InkEnemyModels.MoveMode.Play ? 1f : 0f);
-                        _strikeLead = 0f;
-                        if (_move.mode == InkEnemyModels.MoveMode.Swing && string.IsNullOrEmpty(_move.ready) && Strikes.TryGetValue(_move.state, out var strike))
-                        {
-                            float startAt = Mathf.Max(strike.start, strike.impact - _brain.AttackWindupLeft);   // 예고가 휘두르는 시간보다 짧으면 중간부터
-                            _animator.CrossFadeInFixedTime(Animator.StringToHash(_move.state), raiseBlend, 0, startAt);
-                            _strikeLead = Mathf.Max(0.001f, strike.impact - startAt);
-                        }
+                        _striking = false;
+                        if (_move.mode == InkEnemyModels.MoveMode.Swing && string.IsNullOrEmpty(_move.ready) && Strikes.ContainsKey(_move.state)) BeginStrike(_move.state, _brain.AttackWindupLeft);
                         else Play(string.IsNullOrEmpty(_move.ready) ? _move.state : _move.ready, raiseBlend);
                         _swung = false;
                         _moving = false;
@@ -590,10 +588,10 @@ namespace AThousandDawns.Art
                 }
                 _last = phase;
             }
-            if (_strikeLead > 0f)
+            if (_striking && !_slamRaised)   // 바위 뿌리기 내리치기는 TickOgreSlam이 맞춰요
             {
-                if (phase != EnemyAttackTimeline.Phase.Windup) _strikeLead = 0f;
-                else if (_brain.AttackWindupLeft <= _strikeLead) { _animator.SetFloat(AttackSpeedId, 1f); _strikeLead = 0f; }   // 판정 순간 땅에 닿게 미리 내리쳐요
+                if (phase == EnemyAttackTimeline.Phase.Windup) SyncStrike(_brain.AttackWindupLeft);   // 판정 순간 땅에 닿게
+                else { _striking = false; _animator.SetFloat(AttackSpeedId, 1f); }
             }
             if (_moving && (_brain.IsStunned || _brain.IsDead))
             {
@@ -1017,6 +1015,8 @@ namespace AThousandDawns.Art
         {
             if (ogre != _brain) return;
             _slamRaised = false;
+            _striking = false;
+            _animator.SetFloat(AttackSpeedId, 1f);
             _holdUntil = Time.time + 0.6f;   // 내리친 몽둥이를 끝까지 (예고 동안 치켜든 동작이 이어져요, TickOgreSlam)
         }
 
@@ -1030,17 +1030,45 @@ namespace AThousandDawns.Art
                 return;
             }
             float left = _ogre.SlamLeft;
-            var strike = Strikes["OverheadSmash"];
             if (left > 0f && !_slamRaised)
             {
                 _slamRaised = true;
-                _animator.SetFloat(AttackSpeedId, 0f);
-                _animator.CrossFadeInFixedTime(Animator.StringToHash("OverheadSmash"), raiseBlend, 0, strike.start);
+                BeginStrike("OverheadSmash", left);
                 _holdUntil = float.MaxValue;
             }
             if (!_slamRaised) return;
-            if (left > 0f && left <= strike.impact - strike.start) _animator.SetFloat(AttackSpeedId, 1f);
-            else if (left <= 0f) { _slamRaised = false; _holdUntil = 0f; _animator.SetFloat(AttackSpeedId, 1f); _animator.CrossFadeInFixedTime(IdleState, 0.15f, 0); }   // 내리치지 못하고 끝남 (얼음)
+            if (left > 0f) SyncStrike(left);
+            else { _slamRaised = false; _striking = false; _holdUntil = 0f; _animator.SetFloat(AttackSpeedId, 1f); _animator.CrossFadeInFixedTime(IdleState, 0.15f, 0); }   // 내리치지 못하고 끝남 (얼음)
+        }
+
+        // 내려찍는 동작 시작: 치켜든 자세(예고가 휘두르는 시간보다 짧으면 그만큼 중간)에서 멈춰 둬요
+        void BeginStrike(string state, float left)
+        {
+            var strike = Strikes[state];
+            float startAt = Mathf.Clamp(strike.impact - left, strike.start, strike.impact);
+            _strikeHash = Animator.StringToHash(state);
+            _strikeStart = startAt;
+            _strikeImpact = strike.impact;
+            _strikeLength = 0f;
+            foreach (var clip in _animator.runtimeAnimatorController.animationClips)
+                if (clip.name == state) { _strikeLength = clip.length; break; }
+            _striking = _strikeLength > 0f;
+            _animator.SetFloat(AttackSpeedId, 0f);
+            _animator.CrossFadeInFixedTime(_strikeHash, raiseBlend, 0, startAt);
+        }
+
+        // 판정까지 left초: 내리치기 전엔 멈춰 있다가 (남은 동작이 남은 시간보다 짧을 때), 그 뒤엔 남은 동작 ÷ 남은 시간 빠르기로
+        void SyncStrike(float left)
+        {
+            if (!_striking) return;
+            var info = _animator.IsInTransition(0) ? _animator.GetNextAnimatorStateInfo(0) : _animator.GetCurrentAnimatorStateInfo(0);
+            if (info.shortNameHash != _strikeHash) return;   // 아직 넘어가는 중
+            float now = info.normalizedTime * _strikeLength, rest = _strikeImpact - now;
+            float speed;
+            if (left <= 0f || rest <= 0f) speed = rest <= 0f ? 0f : 1f;      // 먼저 닿았으면 판정까지 그 자세로
+            else if (now <= _strikeStart + 0.01f && rest < left) speed = 0f;  // 치켜든 채 기다려요
+            else speed = Mathf.Clamp(rest / left, 0.3f, 3f);
+            _animator.SetFloat(AttackSpeedId, speed);
         }
 
         void OnLeapStarted(EnemyBrain boss, Vector3 from, Vector3 to)
