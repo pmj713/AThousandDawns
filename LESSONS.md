@@ -28,3 +28,4 @@
 - Play 진입 때 도메인을 다시 읽지 않아요 (EnterPlayModeOptions 3). 실행 중 만든 재질 · Sprite.Create · 메시를 정적 필드에 두고 `_loaded` 플래그만 보면 두 번째 Play부터 지워진 걸 써서 선이 분홍으로 나와요 → 그 객체가 null인지도 봐요.
 - 몸에서 떨어진 자리의 원형 예고는 모양을 앞으로 밀지 말고 예고 자리(SetPose)를 옮겨요. 원 모양은 가운데부터 차오르고 (EnemyBrain.IsRing), 밀어 둔 원은 몸 쪽부터 앞으로 찼어요.
 - 고수 · 보스 패턴 이름(AttackName)을 바꾸면 씬에 구워진 동작 목록(MoveSpec attack)과 안 맞아 동작이 빠져요 (철룡은 기본 Attack 상태도 없어 가만히 찍었어요). 이름을 바꿀 땐 빌더 MoveSpec과 InkEnemyAnimator.OldAttackNames를 같이 고쳐요.
+- 공격 클립의 "맞는 순간"은 무기가 가장 낮은 프레임으로 잡지 말고 자세를 프레임별로 찍어 보고 정해요 (철룡 MeteorSwing은 0.1초에 앞으로 내던지는 게 공격이고 0.88초는 늘어뜨리는 마무리였어요). 정지 상태 SampleAnimation은 스킨이 안 갱신돼서 BakeMesh로 구워 찍어요.

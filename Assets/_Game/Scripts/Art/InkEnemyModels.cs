@@ -121,7 +121,7 @@ namespace AThousandDawns.Art
         static readonly Dictionary<string, (float start, float impact)> Strikes = new Dictionary<string, (float, float)>
         {
             ["OverheadSmash"] = (0.28f, 0.39f),   // 오우거 몽둥이 내려찍기 · 바위 뿌리기 (클립을 재어 봤어요)
-            ["MeteorSwing"] = (0f, 0.88f),        // 철룡 유성추 내려찍기: 예고 내내 유성추를 돌리다 끝에 몸 앞 바닥을 찍어요 (예고가 짧으면 중간부터)
+            ["MeteorSwing"] = (0f, 0.12f),        // 철룡 유성추 내려찍기: 머리 위로 치켜든 채 버티다 앞으로 내던져 0.12초에 몸 앞 2칸까지 뻗어요 (12-03: 끝의 늘어뜨리기 0.88초를 닿는 때로 잡아 휘두르기가 0.8초 일찍 나왔어요)
         };
         // 패턴 이름만 바뀐 동작 (씬의 동작 목록은 PrototypeSceneBuilder를 다시 돌려야 새 이름이 들어가요. 그전까지 옛 이름으로도 찾아요)
         static readonly Dictionary<string, string> OldAttackNames = new Dictionary<string, string>
