@@ -191,6 +191,7 @@ namespace AThousandDawns.Tests
 
         IEnumerator Load()
         {
+            Debug.Log($"[트레일러] 장면 불러오기 · 지금 {_frameIndex}프레임");
             yield return SceneManager.LoadSceneAsync(Scene, LoadSceneMode.Single);
             yield return null;
             BuildOverlay();
@@ -216,7 +217,7 @@ namespace AThousandDawns.Tests
             for (int i = 0; i < n; i++)
             {
                 tick(i / (float)Fps);
-                yield return new WaitForEndOfFrame();
+                yield return null; // 배치 모드에선 WaitForEndOfFrame이 안 와요: 카메라를 직접 그려요 (Capture)
                 Capture();
             }
         }
@@ -229,7 +230,11 @@ namespace AThousandDawns.Tests
         void Capture()
         {
             var cam = Camera.main;
-            if (cam != null && cam.targetTexture != _rt) cam.targetTexture = _rt;
+            if (cam != null)
+            {
+                if (cam.targetTexture != _rt) cam.targetTexture = _rt;
+                cam.Render();
+            }
             var prev = RenderTexture.active;
             RenderTexture.active = _rt;
             _frame.ReadPixels(new Rect(0, 0, Width, Height), 0, 0);
