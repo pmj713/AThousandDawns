@@ -87,8 +87,8 @@ namespace AThousandDawns.Trailer
             yield return FightShot(1, "폐사찰", "무너진 절의 파계승들", 4.5f, null);
             _bossFrame = _frame; // 여기서부터 보스 곡
             foreach (var b in Bosses) yield return FightShot(b.region, b.name, b.line, 3f, b.kind, fade: 0.18f);
-            yield return FightShot(3, "천마", "천마총의 끝", 5f, EnemyKind.HeavenlyDemon, ultimate: true, fade: 0.18f);
-            yield return EndCard();
+            yield return FightShot(3, "천마", "천마총의 끝", 8f, EnemyKind.HeavenlyDemon, ultimate: true, fade: 0.18f, flashOut: true); // 마지막 보스전은 길게, 흰 번쩍임으로 끊어요
+            yield return LogoCard();
             Time.captureFramerate = 0;
             yield return WriteAudio();
             File.WriteAllText(Path.Combine(_out, "info.json"), $"{{\"width\":{Screen.width},\"height\":{Screen.height},\"fps\":{Fps},\"frames\":{_frame}}}");
@@ -130,7 +130,7 @@ namespace AThousandDawns.Trailer
         }
 
         // boss가 없으면 그 지역 싸우는 방 하나 (일반 적 웨이브), 있으면 층 첫 방에 그 보스만 불러 일대일
-        IEnumerator FightShot(int region, string place, string line, float seconds, EnemyKind? boss, bool ultimate = false, float fade = 0.4f)
+        IEnumerator FightShot(int region, string place, string line, float seconds, EnemyKind? boss, bool ultimate = false, float fade = 0.4f, bool flashOut = false)
         {
             RoomRun.SkipVillage = true;
             RoomRun.SeedOverride = 4200 + region * 7;
@@ -180,24 +180,40 @@ namespace AThousandDawns.Trailer
                 else { Walk(Vector3.zero); _left = false; }
                 if (t > dash) { dash += 1.6f; _tap.Add(Key.Space); }
                 if (t > skill) { skill += 2.2f; _rightTap = true; }
-                if (ultimate && t > seconds * 0.4f) { ultimate = false; player.FillGauge(); _tap.Add(Key.Q); } // 절초 한 번
+                if (ultimate && t > seconds * (flashOut ? 0.62f : 0.4f)) { ultimate = false; player.FillGauge(); _tap.Add(Key.Q); } // 절초 한 번 (마지막 보스전은 끝 무렵에)
+                if (flashOut) _flash = Mathf.Clamp01((t - (seconds - 0.35f)) / 0.35f); // 끝 0.35초 하얗게 번쩍
             });
             Walk(Vector3.zero);
             _left = false;
             _captionAlpha = 0f;
-            yield return FadeOut(Mathf.Max(0.2f, fade));
+            if (!flashOut) yield return FadeOut(Mathf.Max(0.2f, fade));
         }
 
-        IEnumerator EndCard()
+        // 끝: 흰 번쩍임에서 한지 바탕으로 가라앉으며 붓글씨 로고(一朝千回)가 떠오르고, 붉은 낙관이 쾅 찍혀요. 그 아래 이름 · 영문, 끝은 검게
+        IEnumerator LogoCard()
         {
-            _title = "일조천회";
-            _subtitle = "죽어도 다시, 천 번의 새벽";
-            yield return Record(4.5f, t =>
+            _logo = Resources.Load<Texture2D>("TitleArt/Title");
+            _seal = Resources.Load<Texture2D>("TitleArt/Seal");
+            _fade = 0f;
+            _title = "";
+            _subtitle = "일조천회 · A Thousand Dawns";
+            yield return Record(5.5f, t =>
             {
-                _fade = 1f;
-                _titleAlpha = t < 0.6f ? t / 0.6f : t < 3.6f ? 1f : Mathf.Clamp01(1f - (t - 3.6f) / 0.9f);
+                _flash = Mathf.Clamp01(1f - t / 0.5f);                 // 흰 빛이 걷혀요
+                _paper = 1f;
+                _logoAlpha = Mathf.Clamp01((t - 0.25f) / 0.8f);
+                _logoScale = 1.06f - 0.06f * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((t - 0.25f) / 1.4f));
+                float stamp = t - 1.45f;                                 // 낙관
+                _sealAlpha = stamp < 0f ? 0f : 1f;
+                _sealScale = stamp < 0f ? 1.8f : Mathf.Lerp(1.8f, 1f, Mathf.Clamp01(stamp / 0.12f));
+                _titleAlpha = Mathf.Clamp01((t - 1.9f) / 0.6f);
+                _fade = Mathf.Clamp01((t - 4.6f) / 0.9f);               // 검게 닫혀요
             });
         }
+
+        Texture2D _logo, _seal;
+        float _flash, _paper, _logoAlpha, _logoScale = 1f, _sealAlpha, _sealScale = 1f;
+        static readonly Color Paper = new Color(0.94f, 0.91f, 0.84f), Ink = new Color(0.12f, 0.1f, 0.09f);
 
         // ── 촬영 도구
 
@@ -297,13 +313,45 @@ namespace AThousandDawns.Trailer
             var m = GUI.matrix;
             GUI.matrix = Matrix4x4.Scale(new Vector3(s, s, 1f));
             float w = Screen.width / s;
+            if (_paper > 0f) // 로고 카드: 한지 바탕 · 붓글씨 로고 · 낙관 · 이름
+            {
+                GUI.color = new Color(Paper.r, Paper.g, Paper.b, _paper);
+                GUI.DrawTexture(new Rect(0f, 0f, w, 1080f), Texture2D.whiteTexture);
+                if (_logo != null && _logoAlpha > 0f)
+                {
+                    float h = 760f * _logoScale, lw = h * _logo.width / (float)_logo.height;
+                    var r = new Rect(w * 0.5f - lw * 0.5f, 470f - h * 0.5f, lw, h);
+                    GUI.color = new Color(1f, 1f, 1f, _logoAlpha);
+                    GUI.DrawTexture(r, _logo);
+                    if (_seal != null && _sealAlpha > 0f)
+                    {
+                        float ss = 120f * _sealScale;
+                        GUI.color = new Color(1f, 1f, 1f, _sealAlpha);
+                        GUI.DrawTexture(new Rect(r.xMax + 18f - ss * 0.5f + 60f, 470f + 380f - 150f - ss * 0.5f, ss, ss), _seal); // 로고 오른쪽 아래
+                    }
+                }
+                if (_titleAlpha > 0f && !string.IsNullOrEmpty(_subtitle))
+                {
+                    _subStyle.normal.textColor = new Color(Ink.r, Ink.g, Ink.b, _titleAlpha);
+                    GUI.Label(new Rect(0f, 900f, w, 80f), _subtitle, _subStyle);
+                }
+            }
+            if (_flash > 0f)
+            {
+                GUI.color = new Color(1f, 0.98f, 0.94f, _flash);
+                GUI.DrawTexture(new Rect(0f, 0f, w, 1080f), Texture2D.whiteTexture);
+            }
             if (_fade > 0f)
             {
                 GUI.color = new Color(0f, 0f, 0f, _fade);
                 GUI.DrawTexture(new Rect(0f, 0f, w, 1080f), Texture2D.whiteTexture);
             }
-            Label(new Rect(0f, 440f, w, 200f), _title, _titleStyle, _titleAlpha);
-            Label(new Rect(0f, 600f, w, 80f), _subtitle, _subStyle, _titleAlpha * 0.9f);
+            GUI.color = Color.white;
+            if (_paper <= 0f)
+            {
+                Label(new Rect(0f, 440f, w, 200f), _title, _titleStyle, _titleAlpha);
+                Label(new Rect(0f, 600f, w, 80f), _subtitle, _subStyle, _titleAlpha * 0.9f);
+            }
             Label(new Rect(40f, 760f, 1100f, 100f), _caption, _capStyle, _captionAlpha);
             Label(new Rect(42f, 870f, 1100f, 60f), _captionLine, _capLineStyle, _captionAlpha);
             GUI.color = Color.white;
