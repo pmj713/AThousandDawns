@@ -1,0 +1,352 @@
+#if TRAILER
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using AThousandDawns.Core;
+using AThousandDawns.Enemies;
+using AThousandDawns.Player;
+using AThousandDawns.Prototype;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.Networking;
+using UnityEngine.SceneManagement;
+
+namespace AThousandDawns.Trailer
+{
+    // 트레일러 촬영 연출 (TRAILER 정의를 켠 트레일러 전용 빌드에만 들어가요, EditorTools/TrailerBuild).
+    //   실제 화면(IMGUI 회귀록 포함)을 30fps로 JPG 프레임에 담고, 게임 BGM을 섞은 소리를 raw float로 남겨요 → TrailerBuild.Encode가 MP4로 묶어요.
+    //   장면: 마을(매화나무에 가서 회귀록을 펼쳐요) → 죽림 → 폐사찰 → 장강 수채(철룡) → 천마총(천마) → 끝 제목.
+    //   입력은 가짜 키보드 · 마우스 상태로 넣어요 (촬영하는 동안 마우스 · 키보드를 만지면 섞여요). 회귀 기록은 임시 파일을 써요.
+    //   실행: AThousandDawns.exe -popupwindow -screen-width 1920 -screen-height 1080 -trailerOut <폴더> -trailerMusic <BGM 폴더>
+    public sealed class TrailerDirector : MonoBehaviour
+    {
+        const int Fps = 30;
+        const string Scene = "Prototype_Run_Ink";
+
+        string _out, _music;
+        int _frame;
+        int _bossFrame = -1;
+        readonly HashSet<Key> _held = new HashSet<Key>(), _tap = new HashSet<Key>();
+        bool _left, _rightTap;
+        Vector2 _mouse;
+        float _fade = 1f, _titleAlpha, _captionAlpha;
+        string _title = "", _subtitle = "", _caption = "", _captionLine = "";
+        GUIStyle _titleStyle, _subStyle, _capStyle, _capLineStyle;
+        Font _font;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void Boot()
+        {
+            if (FindAnyObjectByType<TrailerDirector>() != null) return;
+            var go = new GameObject("Trailer Director");
+            DontDestroyOnLoad(go);
+            go.AddComponent<TrailerDirector>();
+        }
+
+        void Start()
+        {
+            _out = Arg("-trailerOut") ?? Path.Combine(Application.persistentDataPath, "Trailer");
+            _music = Arg("-trailerMusic");
+            Directory.CreateDirectory(Path.Combine(_out, "frames"));
+            foreach (var f in Directory.GetFiles(Path.Combine(_out, "frames"), "*.jpg")) File.Delete(f);
+            MetaSave.PathOverride = Path.Combine(_out, "trailer_meta.json");
+            new MetaSave { runs = 1, tutorialFloorDone = true }.Save();
+            AudioListener.volume = 0f; // 촬영 중 스피커로는 소리를 내지 않아요 (소리는 따로 섞어요)
+            _font = Resources.Load<Font>("Fonts/GowunBatang-Bold");
+            Application.logMessageReceived += (msg, stack, type) => { if (type == LogType.Exception) { Debug.Log("[트레일러] 예외로 멈춰요"); Application.Quit(1); } }; // 멈춘 채 남지 않게
+            StartCoroutine(Run());
+        }
+
+        static string Arg(string name)
+        {
+            var args = Environment.GetCommandLineArgs();
+            for (int i = 0; i < args.Length - 1; i++) if (args[i] == name) return args[i + 1];
+            return null;
+        }
+
+        IEnumerator Run()
+        {
+            Time.captureFramerate = Fps;
+            yield return VillageShot();
+            yield return FightShot(0, "죽림", "대나무 숲의 녹림도", 6f, null);
+            yield return FightShot(1, "폐사찰", "무너진 절의 파계승들", 5.5f, null);
+            _bossFrame = _frame;
+            yield return FightShot(2, "장강 수채", "수채주 철룡", 6f, EnemyKind.IronDragon);
+            yield return FightShot(3, "천마총", "천마", 6.5f, EnemyKind.HeavenlyDemon);
+            yield return EndCard();
+            Time.captureFramerate = 0;
+            yield return WriteAudio();
+            File.WriteAllText(Path.Combine(_out, "info.json"), $"{{\"width\":{Screen.width},\"height\":{Screen.height},\"fps\":{Fps},\"frames\":{_frame}}}");
+            Debug.Log($"[트레일러] {_frame}프레임 ({_frame / (float)Fps:0.0}초) → {_out}");
+            Application.Quit();
+        }
+
+        // ── 장면
+
+        IEnumerator VillageShot()
+        {
+            RoomRun.SkipVillage = false; // 회귀 1번 = 마을에서 시작
+            yield return Load();
+            var run = FindAnyObjectByType<RoomRun>();
+            var player = FindAnyObjectByType<PlayerController>();
+            SetHud(true); // 매화나무 앞 상호작용 안내가 보여요
+            yield return Settle(0.8f);
+            _title = "일조천회";
+            _subtitle = "一朝千回 · A Thousand Dawns";
+            bool opened = false;
+            float openedAt = 0f;
+            yield return Record(8.5f, t =>
+            {
+                _fade = 1f - Mathf.Clamp01(t / 1f);
+                _titleAlpha = t < 0.8f ? 0f : t < 1.5f ? (t - 0.8f) / 0.7f : t < 3.2f ? 1f : Mathf.Clamp01(1f - (t - 3.2f) / 0.6f);
+                if (player == null || run == null) return;
+                player.Heal(9999f);
+                if (!opened)
+                {
+                    Vector3 to = run.TreePosition - player.transform.position; to.y = 0f;
+                    bool near = run.NearSpot == RoomRun.VillageSpot.Tree;
+                    Walk(near ? Vector3.zero : to);
+                    if (near && t > 3.2f) { Walk(Vector3.zero); run.UseSpot(RoomRun.VillageSpot.Tree); opened = true; openedAt = t; } // 매화나무 · 회귀록
+                }
+                else if (t - openedAt > 3.8f && t - openedAt < 3.9f) _tap.Add(Key.B); // 회귀록 닫기
+            });
+            Walk(Vector3.zero);
+            yield return FadeOut(0.4f);
+        }
+
+        IEnumerator FightShot(int region, string place, string line, float seconds, EnemyKind? boss)
+        {
+            RoomRun.SkipVillage = true;
+            RoomRun.SeedOverride = 4200 + region * 7;
+            RoomRun.Transitions = false; // 갈림길 · 층 먹 전환 없이 바로 (전환이 끝나야 지도가 생겨요)
+            yield return Load();
+            var run = FindAnyObjectByType<RoomRun>();
+            var arena = FindAnyObjectByType<PrototypeArena>();
+            var director = FindAnyObjectByType<EnemyDirector>();
+            var player = FindAnyObjectByType<PlayerController>();
+            SetHud(false); // 전투는 화면만
+            Debug.Log($"[트레일러] 지역 {region}: 판 {run != null} · 판 지도 {run?.Map != null} · 감독 {director != null} · 플레이어 {player != null} · 결투장 {arena != null}");
+            run.SetRegionForTest(region);
+            run.BeginFork(2);
+            run.ChooseFork(0);
+            var room = run.Map.Rooms.FirstOrDefault(r => r.HasFight && r.FixedWaves == null && r.Kind == FloorRoomKind.Combat)
+                       ?? run.Map.Rooms.FirstOrDefault(r => r.HasFight);
+            if (room != null) run.Enter(room, 0);
+            yield return Settle(1.2f);
+            if (boss.HasValue && arena != null) arena.SpawnMaster(boss.Value);
+            yield return Settle(0.6f);
+            _caption = place;
+            _captionLine = line;
+            float dash = 0.8f, skill = 1.6f;
+            bool ultimate = boss.HasValue;
+            yield return Record(seconds, t =>
+            {
+                _fade = 1f - Mathf.Clamp01(t / 0.4f);
+                _captionAlpha = t < 0.3f ? 0f : t < 0.8f ? (t - 0.3f) / 0.5f : t < seconds - 1.2f ? 1f : Mathf.Clamp01((seconds - 0.4f - t) / 0.8f);
+                if (player == null) return;
+                player.Heal(9999f);
+                if (arena != null && arena.IsChoosing) arena.Choose(0);
+                var target = Nearest(director, player.transform.position);
+                if (target != null)
+                {
+                    var cam = Camera.main;
+                    if (cam != null) { var sp = cam.WorldToScreenPoint(target.transform.position + Vector3.up * 0.8f); _mouse = new Vector2(sp.x, sp.y); }
+                    Vector3 to = target.transform.position - player.transform.position; to.y = 0f;
+                    Walk(to.magnitude > 2.2f ? to : Vector3.zero); // 붙어서 싸워요
+                    _left = to.magnitude < 3.2f;
+                }
+                else { Walk(Vector3.zero); _left = false; }
+                if (t > dash) { dash += 1.7f; _tap.Add(Key.Space); }
+                if (t > skill) { skill += 2.6f; _rightTap = true; }
+                if (ultimate && t > seconds * 0.45f) { ultimate = false; player.FillGauge(); _tap.Add(Key.Q); } // 절초 한 번
+            });
+            Walk(Vector3.zero);
+            _left = false;
+            _captionAlpha = 0f;
+            yield return FadeOut(0.35f);
+        }
+
+        IEnumerator EndCard()
+        {
+            _title = "일조천회";
+            _subtitle = "죽어도 다시, 천 번의 새벽";
+            yield return Record(4.5f, t =>
+            {
+                _fade = 1f;
+                _titleAlpha = t < 0.6f ? t / 0.6f : t < 3.6f ? 1f : Mathf.Clamp01(1f - (t - 3.6f) / 0.9f);
+            });
+        }
+
+        // ── 촬영 도구
+
+        IEnumerator Load()
+        {
+            Debug.Log($"[트레일러] 장면 불러오기 · 지금 {_frame}프레임");
+            yield return SceneManager.LoadSceneAsync(Scene, LoadSceneMode.Single);
+            // 빌드에선 씬 준비(Start)가 한두 프레임 늦어요: 판 · 플레이어가 생길 때까지 기다려요
+            for (int i = 0; i < 120 && (FindAnyObjectByType<RoomRun>() == null || FindAnyObjectByType<PlayerController>() == null); i++) yield return null;
+            for (int i = 0; i < 3; i++) yield return null;
+        }
+
+        IEnumerator Settle(float seconds)
+        {
+            for (int i = 0, n = Mathf.RoundToInt(seconds * Fps); i < n; i++)
+            {
+                var player = FindAnyObjectByType<PlayerController>();
+                if (player != null) player.Heal(9999f);
+                yield return null;
+            }
+        }
+
+        IEnumerator Record(float seconds, Action<float> tick)
+        {
+            for (int i = 0, n = Mathf.RoundToInt(seconds * Fps); i < n; i++)
+            {
+                tick(i / (float)Fps);
+                yield return new WaitForEndOfFrame(); // 다 그려진 화면 (LateUpdate · IMGUI 뒤)
+                var tex = ScreenCapture.CaptureScreenshotAsTexture();
+                File.WriteAllBytes(Path.Combine(_out, "frames", $"f{_frame:00000}.jpg"), tex.EncodeToJPG(92));
+                Destroy(tex);
+                _frame++;
+            }
+        }
+
+        IEnumerator FadeOut(float seconds)
+        {
+            yield return Record(seconds, t => _fade = Mathf.Clamp01(t / seconds));
+        }
+
+        static void SetHud(bool on)
+        {
+            var hud = FindAnyObjectByType<PrototypeHud>();
+            if (hud != null) hud.enabled = on;
+        }
+
+        // 이동: 화면 위 = +z (W), 오른쪽 = +x (D)
+        void Walk(Vector3 dir)
+        {
+            foreach (var k in new[] { Key.W, Key.A, Key.S, Key.D }) _held.Remove(k);
+            if (dir.sqrMagnitude < 0.04f) return;
+            dir.Normalize();
+            if (dir.z > 0.38f) _held.Add(Key.W);
+            if (dir.z < -0.38f) _held.Add(Key.S);
+            if (dir.x > 0.38f) _held.Add(Key.D);
+            if (dir.x < -0.38f) _held.Add(Key.A);
+        }
+
+        // 매 프레임 가짜 입력 상태를 넣어요 (누른 채 · 한 번 누르기는 다음 프레임에 떼요)
+        void Update()
+        {
+            var keyboard = Keyboard.current;
+            var mouse = Mouse.current;
+            if (keyboard != null) InputSystem.QueueStateEvent(keyboard, new KeyboardState(_held.Concat(_tap).ToArray()));
+            if (mouse != null) InputSystem.QueueStateEvent(mouse, new MouseState { position = _mouse }.WithButton(MouseButton.Left, _left).WithButton(MouseButton.Right, _rightTap));
+            _tap.Clear();
+            _rightTap = false;
+        }
+
+        static EnemyBrain Nearest(EnemyDirector director, Vector3 from)
+        {
+            if (director == null) return null;
+            EnemyBrain best = null;
+            float d = float.MaxValue;
+            foreach (var e in director.Enemies)
+            {
+                if (e == null || e.IsDead || e.Damageable == null || !e.Damageable.Targetable) continue;
+                float s = (e.transform.position - from).sqrMagnitude;
+                if (s < d) { d = s; best = e; }
+            }
+            return best;
+        }
+
+        // ── 제목 · 자막 · 암전 (IMGUI라 화면 캡처에 같이 찍혀요)
+
+        void OnGUI()
+        {
+            GUI.depth = -1000;
+            if (_titleStyle == null)
+            {
+                _titleStyle = new GUIStyle { font = _font, fontSize = 150, alignment = TextAnchor.MiddleCenter };
+                _subStyle = new GUIStyle(_titleStyle) { fontSize = 46 };
+                _capStyle = new GUIStyle(_titleStyle) { fontSize = 64, alignment = TextAnchor.LowerLeft };
+                _capLineStyle = new GUIStyle(_capStyle) { fontSize = 36, alignment = TextAnchor.UpperLeft };
+            }
+            float s = Screen.height / 1080f;
+            var m = GUI.matrix;
+            GUI.matrix = Matrix4x4.Scale(new Vector3(s, s, 1f));
+            float w = Screen.width / s;
+            if (_fade > 0f)
+            {
+                GUI.color = new Color(0f, 0f, 0f, _fade);
+                GUI.DrawTexture(new Rect(0f, 0f, w, 1080f), Texture2D.whiteTexture);
+            }
+            Label(new Rect(0f, 440f, w, 200f), _title, _titleStyle, _titleAlpha);
+            Label(new Rect(0f, 600f, w, 80f), _subtitle, _subStyle, _titleAlpha * 0.9f);
+            Label(new Rect(40f, 760f, 1100f, 100f), _caption, _capStyle, _captionAlpha);
+            Label(new Rect(42f, 870f, 1100f, 60f), _captionLine, _capLineStyle, _captionAlpha);
+            GUI.color = Color.white;
+            GUI.matrix = m;
+        }
+
+        static void Label(Rect r, string text, GUIStyle style, float alpha)
+        {
+            if (alpha <= 0.001f || string.IsNullOrEmpty(text)) return;
+            style.normal.textColor = new Color(0f, 0f, 0f, 0.85f * alpha);
+            GUI.Label(new Rect(r.x + 3f, r.y + 3f, r.width, r.height), text, style); // 그림자
+            style.normal.textColor = new Color(0.97f, 0.93f, 0.84f, alpha);
+            GUI.Label(r, text, style);
+        }
+
+        // ── 소리: 타이틀 곡으로 시작해 보스 장면부터 보스 곡으로 1초 동안 넘어가요. 끝 1.5초는 줄여요
+
+        IEnumerator WriteAudio()
+        {
+            float[] title = null, bossSong = null;
+            int rate = 44100, channels = 2;
+            if (!string.IsNullOrEmpty(_music))
+            {
+                yield return LoadMusic(Path.Combine(_music, "Title.mp3"), (d, r, c) => { title = d; rate = r; channels = c; });
+                yield return LoadMusic(Path.Combine(_music, "Boss.mp3"), (d, r, c) => bossSong = d);
+            }
+            float length = _frame / (float)Fps, bossAt = _bossFrame < 0 ? -1f : _bossFrame / (float)Fps;
+            int total = Mathf.RoundToInt(length * rate);
+            using var writer = new BinaryWriter(File.Create(Path.Combine(_out, "audio.f32")));
+            for (int i = 0; i < total; i++)
+            {
+                float time = i / (float)rate;
+                float toBoss = bossAt < 0f ? 0f : Mathf.Clamp01(time - bossAt);
+                float master = Mathf.Clamp01(time / 0.8f) * Mathf.Clamp01((length - time) / 1.5f) * 0.9f;
+                for (int c = 0; c < channels; c++)
+                {
+                    float a = Sample(title, time, c, rate, channels), b = bossAt < 0f ? 0f : Sample(bossSong, time - bossAt + 2f, c, rate, channels); // 보스 곡은 2초 들어간 데부터
+                    writer.Write((a * (1f - toBoss) + b * toBoss) * master);
+                }
+            }
+            File.WriteAllText(Path.Combine(_out, "audio.json"), $"{{\"rate\":{rate},\"channels\":{channels}}}");
+        }
+
+        static float Sample(float[] data, float time, int channel, int rate, int channels)
+        {
+            if (data == null || time < 0f) return 0f;
+            int idx = Mathf.FloorToInt(time * rate) * channels + channel;
+            return idx >= 0 && idx < data.Length ? data[idx] : 0f;
+        }
+
+        static IEnumerator LoadMusic(string path, Action<float[], int, int> done)
+        {
+            using var req = UnityWebRequestMultimedia.GetAudioClip("file:///" + path.Replace('\\', '/'), AudioType.MPEG);
+            ((DownloadHandlerAudioClip)req.downloadHandler).streamAudio = false;
+            yield return req.SendWebRequest();
+            var clip = req.result == UnityWebRequest.Result.Success ? DownloadHandlerAudioClip.GetContent(req) : null;
+            if (clip == null) { Debug.LogWarning($"[트레일러] 음악을 못 읽었어요: {path}"); yield break; }
+            while (clip.loadState == AudioDataLoadState.Loading) yield return null;
+            var data = new float[Mathf.Min(clip.samples, clip.frequency * 60) * clip.channels];
+            clip.GetData(data, 0);
+            done(data, clip.frequency, clip.channels);
+        }
+    }
+}
+#endif
