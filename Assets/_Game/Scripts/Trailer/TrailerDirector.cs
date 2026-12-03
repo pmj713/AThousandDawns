@@ -28,7 +28,7 @@ namespace AThousandDawns.Trailer
 
         string _out, _music;
         int _frame;
-        int _bossFrame = -1;
+        int _bossFrame = -1, _logoFrame = -1; // 보스 곡으로 넘어가는 · 로고가 시작하는 프레임
         readonly HashSet<Key> _held = new HashSet<Key>(), _tap = new HashSet<Key>();
         bool _left, _rightTap;
         Vector2 _mouse;
@@ -88,6 +88,7 @@ namespace AThousandDawns.Trailer
             _bossFrame = _frame; // 여기서부터 보스 곡
             foreach (var b in Bosses) yield return FightShot(b.region, b.name, b.line, 3f, b.kind, fade: 0.18f);
             yield return FightShot(3, "천마", "천마총의 끝", 8f, EnemyKind.HeavenlyDemon, ultimate: true, fade: 0.18f, flashOut: true); // 마지막 보스전은 길게, 흰 번쩍임으로 끊어요
+            _logoFrame = _frame;
             yield return LogoCard();
             Time.captureFramerate = 0;
             yield return WriteAudio();
@@ -378,14 +379,14 @@ namespace AThousandDawns.Trailer
                 yield return LoadMusic(Path.Combine(_music, "Title.mp3"), (d, r, c) => { title = d; rate = r; channels = c; });
                 yield return LoadMusic(Path.Combine(_music, "Boss.mp3"), (d, r, c) => bossSong = d);
             }
-            float length = _frame / (float)Fps, bossAt = _bossFrame < 0 ? -1f : _bossFrame / (float)Fps;
+            float length = _frame / (float)Fps, bossAt = _bossFrame < 0 ? -1f : _bossFrame / (float)Fps, logoAt = _logoFrame < 0 ? length : _logoFrame / (float)Fps;
             int total = Mathf.RoundToInt(length * rate);
             using var writer = new BinaryWriter(File.Create(Path.Combine(_out, "audio.f32")));
             for (int i = 0; i < total; i++)
             {
                 float time = i / (float)rate;
                 float toBoss = bossAt < 0f ? 0f : Mathf.Clamp01(time - bossAt);
-                float master = Mathf.Clamp01(time / 0.8f) * Mathf.Clamp01((length - time) / 1.5f) * 0.9f;
+                float master = Mathf.Clamp01(time / 0.8f) * Mathf.Clamp01((logoAt + 0.8f - time) / 1f) * 0.9f; // 로고가 뜨면 1초 안에 음악이 사라져요 (12-03: 줄어드는 동안 보스 곡 악절이 들렸어요)
                 for (int c = 0; c < channels; c++)
                 {
                     float a = Sample(title, time, c, rate, channels), b = bossAt < 0f ? 0f : Sample(bossSong, time - bossAt + 2f, c, rate, channels); // 보스 곡은 2초 들어간 데부터
