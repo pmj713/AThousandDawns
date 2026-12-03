@@ -872,60 +872,126 @@ namespace AThousandDawns.Art
                 }
         }
 
-        // 오우거 몽둥이 내려찍기 (플레이테스트 12-01): 찍은 자리에서 판정 갈래(첫 갈래가 앞)를 따라 지그재그 균열이 0.15초에 끝까지 뻗고,
-        //   갈라진 틈에서 주황 열기 · 흙먼지가 솟았다가 1.4초에 걸쳐 사라져요
+        // 오우거 몽둥이 내려찍기 (플레이테스트 12-01 · 12-03): 찍은 자리에서 판정 갈래(첫 갈래가 앞)를 따라 땅이 갈라져 뻗고,
+        //   갈래를 따라 바윗돌이 가운데부터 차례로 솟았다 가라앉아요 (높이감). 갈래마다 굵기 · 꺾임 · 잔가지가 달라요.
+        //   균열 그림 Resources/OgreFx/CrackLine (가로로 긴 띠, 왼쪽이 찍은 자리)이 들어오면 그 그림을 갈래마다 늘여 깔고, 없으면 붓 선으로 그려요
         static void OnStarSlammed(IronFistBrain boss, Vector3 at, Vector3 forward, int rays, float length, float width) => Host().StarCracks(at, forward, rays, length, width);
+
+        static Material _crackMat;
+        static Sprite _rock;
 
         void StarCracks(Vector3 at, Vector3 forward, int rays, float length, float width)
         {
             at.y = 0f;
             forward = Flat(forward);
-            const int points = 9;
+            if (_crackMat == null)
+            {
+                var tex = Resources.Load<Texture2D>("OgreFx/CrackLine");
+                if (tex != null) _crackMat = new Material(Shader.Find("Sprites/Default")) { name = "Ogre Crack Line", mainTexture = tex };
+            }
+            if (_rock == null) _rock = Resources.Load<Sprite>("TempleFx/Rock");
+            bool art = _crackMat != null;
+            Color dark = art ? Color.white : new Color(0.22f, 0.13f, 0.07f, 1f);
+            const int points = 10;
             var lines = new List<LineRenderer>();
-            var glows = new List<LineRenderer>();
             var paths = new List<Vector3[]>();
             for (int i = 0; i < rays; i++)
             {
-                Vector3 dir = Quaternion.Euler(0f, i * 360f / rays, 0f) * forward;
-                Vector3 side = new Vector3(dir.z, 0f, -dir.x);
-                var path = new Vector3[points];
-                for (int p = 0; p < points; p++)
+                Vector3 dir = Quaternion.Euler(0f, i * 360f / rays + UnityEngine.Random.Range(-4f, 4f), 0f) * forward;
+                float len = length * UnityEngine.Random.Range(0.9f, 1.05f), thick = width * UnityEngine.Random.Range(0.75f, 1.2f);
+                AddCrack(lines, paths, at, dir, len, thick * (art ? 0.9f : 0.32f), points, dark);
+                if (!art && UnityEngine.Random.value < 0.6f) // 잔가지: 갈래 중간에서 비스듬히 짧게
                 {
-                    float f = p / (points - 1f);
-                    float jag = p == 0 ? 0f : UnityEngine.Random.Range(-0.3f, 0.3f) * width;
-                    path[p] = at + dir * (length * f) + side * jag + Vector3.up * 0.04f;
+                    int from = UnityEngine.Random.Range(3, 6);
+                    Vector3 branch = Quaternion.Euler(0f, UnityEngine.Random.value < 0.5f ? -35f : 35f, 0f) * dir;
+                    AddCrack(lines, paths, paths[paths.Count - 1][from], branch, len * UnityEngine.Random.Range(0.2f, 0.32f), thick * 0.18f, 5, dark);
                 }
-                var glow = Line(new Color(1f, 0.45f, 0.1f, 0.7f), width * 0.55f, points);   // 틈 속 열기 (판정 폭에 가깝게)
-                glow.widthCurve = new AnimationCurve(new Keyframe(0f, 1f), new Keyframe(1f, 0.35f));
-                var lr = Line(new Color(0.18f, 0.09f, 0.04f, 1f), width * 0.28f, points);     // 검게 갈라진 틈
-                lr.widthCurve = new AnimationCurve(new Keyframe(0f, 1f), new Keyframe(1f, 0.2f));
-                lines.Add(lr); glows.Add(glow); paths.Add(path);
-                for (int k = 1; k <= 3; k++) Dust(at + dir * (length * k / 3.5f), width * 0.5f, Earth);   // 갈래를 따라 흙먼지
+                RockRow(at, dir, len, width);
+                Dust(at + dir * (len * 0.5f), width * 0.6f, Earth);
             }
-            SpriteRenderer heat = _glow != null ? FlatSprite(_glow, at, width * 3f, 0f, 0.03f, 3, new Color(1f, 0.5f, 0.15f, 0.7f)) : null;
+            SpriteRenderer heat = _glow != null ? FlatSprite(_glow, at, width * 2.4f, 0f, 0.03f, 3, new Color(1f, 0.55f, 0.2f, 0.45f)) : null;
             float t = 0f;
             _live.Add(dt =>
             {
                 t += dt;
-                float reach = Mathf.Clamp01(t / 0.15f) * (points - 1);   // 가운데에서 끝으로 뻗어요
+                float grow = Mathf.Clamp01(t / 0.18f);   // 가운데에서 끝으로 뻗어요
                 for (int i = 0; i < lines.Count; i++)
-                    for (int p = 0; p < points; p++)
+                {
+                    var path = paths[i];
+                    float reach = grow * (path.Length - 1);
+                    int k = Mathf.FloorToInt(reach);
+                    for (int p = 0; p < path.Length; p++)
                     {
-                        Vector3 pos = p <= reach ? paths[i][p] : Vector3.Lerp(paths[i][Mathf.FloorToInt(reach)], paths[i][Mathf.Min(points - 1, Mathf.FloorToInt(reach) + 1)], reach - Mathf.Floor(reach));
+                        Vector3 pos = p <= k ? path[p] : Vector3.Lerp(path[k], path[Mathf.Min(path.Length - 1, k + 1)], reach - k);
                         if (lines[i] != null) lines[i].SetPosition(p, pos);
-                        if (glows[i] != null) glows[i].SetPosition(p, pos + Vector3.down * 0.01f);
                     }
-                float a = 1f - Mathf.Clamp01((t - 0.8f) / 0.6f);
-                float g = 0.7f * (1f - Mathf.Clamp01((t - 0.2f) / 0.7f));
-                foreach (var lr in lines) if (lr != null) lr.startColor = lr.endColor = new Color(0.18f, 0.09f, 0.04f, a);
-                foreach (var lr in glows) if (lr != null) lr.startColor = lr.endColor = new Color(1f, 0.45f, 0.1f, g);
-                if (heat != null) heat.color = new Color(1f, 0.5f, 0.15f, 0.7f * (1f - Mathf.Clamp01(t / 0.6f)));
-                if (t < 1.4f) return true;
+                }
+                float a = 1f - Mathf.Clamp01((t - 1f) / 0.6f);
+                foreach (var lr in lines) if (lr != null) lr.startColor = lr.endColor = new Color(dark.r, dark.g, dark.b, a);
+                if (heat != null) heat.color = new Color(1f, 0.55f, 0.2f, 0.45f * (1f - Mathf.Clamp01(t / 0.5f)));
+                if (t < 1.6f) return true;
                 foreach (var lr in lines) if (lr != null) Destroy(lr.gameObject);
-                foreach (var lr in glows) if (lr != null) Destroy(lr.gameObject);
                 if (heat != null) Destroy(heat.gameObject);
                 return false;
             });
+        }
+
+        // 균열 한 줄: 옆으로 조금씩 꺾이며 걸어가요 (점마다 따로 흔들지 않아 고르게 떨리지 않아요). 끝으로 갈수록 가늘어요
+        void AddCrack(List<LineRenderer> lines, List<Vector3[]> paths, Vector3 from, Vector3 dir, float len, float thick, int points, Color color)
+        {
+            Vector3 side = new Vector3(dir.z, 0f, -dir.x);
+            var path = new Vector3[points];
+            float drift = 0f;
+            for (int p = 0; p < points; p++)
+            {
+                if (p > 0) drift = Mathf.Clamp(drift + UnityEngine.Random.Range(-0.22f, 0.22f), -0.45f, 0.45f);
+                path[p] = from + dir * (len * p / (points - 1f)) + side * drift + Vector3.up * 0.04f;
+            }
+            var lr = Line(color, thick, points);
+            if (_crackMat != null) { lr.sharedMaterial = _crackMat; lr.textureMode = LineTextureMode.Stretch; }
+            lr.widthCurve = new AnimationCurve(new Keyframe(0f, 1f), new Keyframe(0.6f, 0.7f), new Keyframe(1f, 0.1f));
+            for (int p = 0; p < points; p++) lr.SetPosition(p, from + Vector3.up * 0.04f);
+            lines.Add(lr);
+            paths.Add(path);
+        }
+
+        // 갈래를 따라 바윗돌이 가운데부터 차례로 솟았다 (0.1초) 잠깐 버티고 가라앉아요
+        void RockRow(Vector3 at, Vector3 dir, float len, float width)
+        {
+            if (_rock == null) return;
+            Vector3 side = new Vector3(dir.z, 0f, -dir.x);
+            int n = Mathf.Max(2, Mathf.RoundToInt(len / 1.4f));
+            for (int i = 0; i < n; i++)
+            {
+                float f = (i + 0.7f) / n;
+                var foot = at + dir * (len * f) + side * UnityEngine.Random.Range(-0.3f, 0.3f) * width;
+                var pivot = new GameObject("Crack Rock").transform;
+                pivot.SetParent(transform, false);
+                pivot.gameObject.AddComponent<InkFaceCamera>();
+                var go = new GameObject("Sprite");
+                go.transform.SetParent(pivot, false);
+                float w = width * UnityEngine.Random.Range(0.45f, 0.75f) * (1.1f - f * 0.4f), s = w / Mathf.Max(0.01f, _rock.bounds.size.x); // 가운데 쪽이 커요
+                go.transform.localScale = new Vector3(s, s * 1.4f, s);
+                float h = _rock.bounds.size.y * s * 1.4f;
+                go.transform.localPosition = Vector3.up * h * 0.5f;
+                var sr = go.AddComponent<SpriteRenderer>();
+                sr.sprite = _rock;
+                sr.color = new Color(0.55f, 0.47f, 0.38f, 1f);
+                sr.sortingOrder = 6;
+                float t = -f * 0.18f;   // 균열이 뻗는 속도에 맞춰 가운데부터
+                pivot.position = foot + Vector3.down * h;
+                _live.Add(dt =>
+                {
+                    if (pivot == null) return false;
+                    t += dt;
+                    if (t < 0f) return true;
+                    float up = t < 0.1f ? t / 0.1f : t < 0.6f ? 1f : 1f - (t - 0.6f) / 0.35f;
+                    pivot.position = foot + Vector3.down * h * (1f - Mathf.Clamp01(up));
+                    if (up > 0f || t < 0.6f) return true;
+                    Destroy(pivot.gameObject);
+                    return false;
+                });
+            }
         }
 
         void Cracks(Vector3 at, float radius)
