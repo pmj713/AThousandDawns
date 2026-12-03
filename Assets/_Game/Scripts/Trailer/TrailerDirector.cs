@@ -400,7 +400,7 @@ namespace AThousandDawns.Trailer
             {
                 float time = i / (float)rate;
                 float toBoss = bossAt < 0f ? 0f : Mathf.Clamp01(time - bossAt);
-                float master = Mathf.Clamp01(time / 0.8f) * Mathf.Clamp01((length - time) / 1.5f) * Mathf.Clamp01((length - 0.5f - time) / 0.05f) * 0.9f; // 끝 1.5초 줄이고 마지막 0.5초는 소리 없이 (12-03: 그 사이 보스 곡 악절이 들렸어요)
+                float master = Mathf.Clamp01(time / 0.8f) * Mathf.Clamp01((length - time) / 1.5f) * Mathf.Clamp01((length - 1.6f - time) / 0.05f) * 0.9f; // 끝 1.6초는 소리 없이 (12-03: 55.1초 영상에서 53.5초부터 · 그 사이 보스 곡 악절이 들렸어요)
                 for (int c = 0; c < channels; c++)
                 {
                     float a = Sample(title, time, c, rate, channels), b = bossAt < 0f ? 0f : Sample(bossSong, time - bossAt + 2f, c, rate, channels); // 보스 곡은 2초 들어간 데부터
