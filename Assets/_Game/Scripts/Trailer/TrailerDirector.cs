@@ -130,7 +130,7 @@ namespace AThousandDawns.Trailer
             yield return Record(9f, t =>
             {
                 _fade = 1f - Mathf.Clamp01(t / 1f);
-                _titleAlpha = t < 0.8f ? 0f : t < 1.5f ? (t - 0.8f) / 0.7f : t < 3.6f ? 1f : Mathf.Clamp01(1f - (t - 3.6f) / 0.6f);
+                _titleAlpha = t < 0.8f ? 0f : Mathf.Clamp01((t - 0.8f) / 0.7f); // 떠서 죽림으로 넘어갈 때까지 남아요 (FightShot 첫 1초에 사라져요)
                 if (departed < 0f && AThousandDawns.Fx.InkTransition.IsPlaying) departed = t;
                 if (departed >= 0f) { Walk(Vector3.zero); _fade = Mathf.Clamp01((t - departed - 0.85f) / 0.3f); if (t - departed >= 1.15f) _cut = true; return; } // 수묵화가 다 펼쳐지면(약 0.9초) 검게 닫고 끊어요 (그 뒤 갈림길 두루마리가 나와요)
                 if (player == null || run == null) return;
@@ -174,10 +174,13 @@ namespace AThousandDawns.Trailer
             _caption = place;
             _captionLine = line;
             float dash = 0.8f, skill = 1.2f;
+            float titleFrom = _titleAlpha; // 마을에서 뜬 제목은 죽림이 밝아지는 동안 사라져요 (12-03)
             yield return Record(seconds, t =>
             {
                 _fade = 1f - Mathf.Clamp01(t / fade);
-                _captionAlpha = t < 0.15f ? 0f : t < 0.5f ? (t - 0.15f) / 0.35f : t < seconds - 0.6f ? 1f : Mathf.Clamp01((seconds - 0.2f - t) / 0.4f);
+                if (titleFrom > 0f) _titleAlpha = titleFrom * Mathf.Clamp01(1f - t / 1f);
+                float c = titleFrom > 0f ? t - 0.8f : t; // 제목이 사라진 뒤에 지역 자막
+                _captionAlpha = c < 0.15f ? 0f : c < 0.5f ? (c - 0.15f) / 0.35f : t < seconds - 0.6f ? 1f : Mathf.Clamp01((seconds - 0.2f - t) / 0.4f);
                 if (player == null) return;
                 player.Heal(9999f);
                 if (arena != null && arena.IsChoosing) arena.Choose(0);
