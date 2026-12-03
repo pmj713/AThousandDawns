@@ -1,0 +1,3 @@
+# 릴리스 페이지 이미지는 LFS 없이 일반 파일로 (raw 주소로 바로 열려야 GitHub 릴리스 설명에 그림이 보여요)
+*.jpg !filter !diff !merge binary
+*.png !filter !diff !merge binary
