@@ -567,6 +567,7 @@ namespace AThousandDawns.Art
                         _moving = false;
                         break;
                     case EnemyAttackTimeline.Phase.Active:
+                        if (_striking) LogStrike("판정");   // 진단 (플레이테스트 12-03: 철룡 유성추가 판정보다 먼저 닿아요) — 원인을 찾으면 지워요
                         if (_move.attack == "닻 던지기") { _thrownProp = "_Weapon_anchor"; _anchorAway = 3.2f; SetPropVisible(_thrownProp, false); }   // 닻을 던졌어요 (꽂힌 동안)
                         if (_move.attack == "사슬 당기기") { _thrownProp = "_Weapon_meteor"; _anchorAway = 0.9f; SetPropVisible(_thrownProp, false); }   // 유성추가 사슬째 날아갔어요 (이펙트가 그려요)
                         _animator.SetFloat(AttackSpeedId, 1f);                              // 한 번 내려찍어요 (돌진·회전은 이어서)
@@ -1042,8 +1043,25 @@ namespace AThousandDawns.Art
         }
 
         // 내려찍는 동작 시작: 치켜든 자세(예고가 휘두르는 시간보다 짧으면 그만큼 중간)에서 멈춰 둬요
+        float _strikeBegan;
+        float _strikeLeftAtBegin;
+        bool _strikeLoggedEarly;
+
+        // 진단: 판정 순간 내려찍는 동작이 어디까지 왔나 (닿는 초와 같아야 해요)
+        void LogStrike(string when)
+        {
+            var info = _animator.IsInTransition(0) ? _animator.GetNextAnimatorStateInfo(0) : _animator.GetCurrentAnimatorStateInfo(0);
+            bool same = info.shortNameHash == _strikeHash;
+            Debug.Log($"[내려찍기 타이밍] {_brain.Kind} {when}: 동작 {(same ? (info.normalizedTime * _strikeLength).ToString("0.00") : "다른 상태")}초 / 닿는 {_strikeImpact:0.00}초 · " +
+                      $"예고 시작 때 남은 {_strikeLeftAtBegin:0.00}초 · 실제로 흐른 {Time.time - _strikeBegan:0.00}초 · 빠르기 {_animator.GetFloat(AttackSpeedId):0.00} · " +
+                      $"전환 중 {_animator.IsInTransition(0)} · animator.speed {_animator.speed:0.00} · 상태 이름 맞음 {same}");
+        }
+
         void BeginStrike(string state, float left)
         {
+            _strikeBegan = Time.time;
+            _strikeLeftAtBegin = left;
+            _strikeLoggedEarly = false;
             var strike = Strikes[state];
             float startAt = Mathf.Clamp(strike.impact - left, strike.start, strike.impact);
             _strikeHash = Animator.StringToHash(state);
@@ -1064,6 +1082,7 @@ namespace AThousandDawns.Art
             var info = _animator.IsInTransition(0) ? _animator.GetNextAnimatorStateInfo(0) : _animator.GetCurrentAnimatorStateInfo(0);
             if (info.shortNameHash != _strikeHash) return;   // 아직 넘어가는 중
             float now = info.normalizedTime * _strikeLength, rest = _strikeImpact - now;
+            if (rest <= 0f && left > 0.02f && !_strikeLoggedEarly) { _strikeLoggedEarly = true; LogStrike($"판정 {left:0.00}초 전에 먼저 닿음"); }   // 진단
             float speed;
             if (left <= 0f || rest <= 0f) speed = rest <= 0f ? 0f : 1f;      // 먼저 닿았으면 판정까지 그 자세로
             else if (now <= _strikeStart + 0.01f && rest < left) speed = 0f;  // 치켜든 채 기다려요
