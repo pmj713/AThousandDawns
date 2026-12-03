@@ -6,7 +6,7 @@ using UnityEngine;
 namespace AThousandDawns.Core
 {
     // 판 밖에 남는 것 (회귀해도 사라지지 않음): 회귀의 기억, 회차, 가장 깊이 간 기록.
-    // persistentDataPath/meta.json 에 저장해요. 회귀록(해금)이 생기면 여기에 해금 목록을 더해요.
+    // MetaSave.Dir/meta.json 에 저장해요 (에디터 persistentDataPath · 빌드는 그 안의 Save). 회귀록(해금)이 생기면 여기에 해금 목록을 더해요.
     [Serializable]
     public sealed class MetaSave
     {
@@ -40,7 +40,19 @@ namespace AThousandDawns.Core
         // 테스트에서 실제 저장 파일을 건드리지 않게 바꿔요
         public static string PathOverride;
 
-        public static string FilePath => PathOverride ?? Path.Combine(Application.persistentDataPath, "meta.json");
+        public static string FilePath => PathOverride ?? Path.Combine(Dir, "meta.json");
+
+        // 저장 폴더: 에디터는 persistentDataPath 그대로, 빌드는 그 안의 Save (12-03: 같은 폴더를 써서 이 PC에서 빌드를 켜면 에디터 기록이 이어졌어요).
+        //   meta · run · settings가 모두 여기에 있어요
+        public static string Dir
+        {
+            get
+            {
+                string dir = Application.isEditor ? Application.persistentDataPath : Path.Combine(Application.persistentDataPath, "Save");
+                if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
+                return dir;
+            }
+        }
 
         public static MetaSave Load()
         {

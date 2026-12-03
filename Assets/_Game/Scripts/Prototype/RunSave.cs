@@ -68,7 +68,7 @@ namespace AThousandDawns.Prototype
         public int globalMaxQi, danjeonMoves, startDanjeons = 1, qiDamp; // qiDamp: 장비 칸 기 조절
 
         // 테스트는 MetaSave.PathOverride 옆에 둬요 (진짜 저장을 건드리지 않게)
-        public static string FilePath => MetaSave.PathOverride != null ? MetaSave.PathOverride + ".run.json" : Path.Combine(Application.persistentDataPath, "run.json");
+        public static string FilePath => MetaSave.PathOverride != null ? MetaSave.PathOverride + ".run.json" : Path.Combine(MetaSave.Dir, "run.json"); // 빌드는 에디터와 다른 폴더 (MetaSave.Dir)
 
         public static bool Exists => File.Exists(FilePath);
 

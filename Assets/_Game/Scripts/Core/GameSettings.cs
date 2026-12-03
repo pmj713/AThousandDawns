@@ -39,7 +39,7 @@ namespace AThousandDawns.Core
         public string[] keys;
 
         public static string PathOverride; // 테스트에서 진짜 설정 파일을 건드리지 않게
-        public static string FilePath => PathOverride ?? Path.Combine(Application.persistentDataPath, "settings.json");
+        public static string FilePath => PathOverride ?? Path.Combine(MetaSave.Dir, "settings.json"); // 빌드는 에디터와 다른 폴더 (MetaSave.Dir)
 
         static GameSettings _current;
         public static GameSettings Current => _current ??= Load();

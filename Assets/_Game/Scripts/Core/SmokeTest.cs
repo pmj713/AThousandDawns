@@ -42,8 +42,8 @@ namespace AThousandDawns.Core
         IEnumerator Start()
         {
             Line($"버전 {Application.version} · Unity {Application.unityVersion} · {SystemInfo.graphicsDeviceType} · {Screen.width}×{Screen.height}");
-            Line($"저장 위치 {Application.persistentDataPath}");
-            Line($"meta {RealMeta} (있음 {File.Exists(RealMeta)}) · settings 있음 {File.Exists(Path.Combine(Application.persistentDataPath, "settings.json"))} · 점검은 임시 저장 {MetaSave.PathOverride}");
+            Line($"저장 위치 {MetaSave.Dir}");
+            Line($"meta {RealMeta} (있음 {File.Exists(RealMeta)}) · settings 있음 {File.Exists(Path.Combine(MetaSave.Dir, "settings.json"))} · 점검은 임시 저장 {MetaSave.PathOverride}");
             foreach (var name in Shaders) Line($"셰이더 {name}: {(Shader.Find(name) != null ? "있음" : "없음 ←")}");
             foreach (var folder in ArtFolders) Line($"Resources/{folder}: 그림 {Resources.LoadAll<Texture2D>(folder).Length}장");
 
