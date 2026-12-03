@@ -28,6 +28,7 @@ namespace AThousandDawns.Trailer
 
         string _out, _music;
         int _frame;
+        bool _cut; // Record를 이 프레임에서 끝내요
         int _bossFrame = -1, _logoFrame = -1; // 보스 곡으로 넘어가는 · 로고가 시작하는 프레임
         readonly HashSet<Key> _held = new HashSet<Key>(), _tap = new HashSet<Key>();
         bool _left, _rightTap;
@@ -113,35 +114,32 @@ namespace AThousandDawns.Trailer
 
         // ── 장면
 
+        // 마을: 제목이 뜨는 동안 객잔 마루에서 마을 어귀로 걸어 나가요. 어귀를 나서면 게임의 먹 전환(떠나기)이 화면을 덮고, 덮이면 죽림으로 끊어요 (12-03)
         IEnumerator VillageShot()
         {
             RoomRun.SkipVillage = false; // 회귀 1번 = 마을에서 시작
+            RoomRun.Transitions = true;  // 어귀를 나서는 먹 전환을 보여 줘요
             yield return Load();
             var run = FindAnyObjectByType<RoomRun>();
             var player = FindAnyObjectByType<PlayerController>();
-            SetHud(true); // 매화나무 앞 상호작용 안내가 보여요
+            SetHud(false);
             yield return Settle(0.8f);
             _title = "일조천회";
             _subtitle = "一朝千回 · A Thousand Dawns";
-            bool opened = false;
-            float openedAt = 0f;
-            yield return Record(8.5f, t =>
+            float departed = -1f;
+            yield return Record(9f, t =>
             {
                 _fade = 1f - Mathf.Clamp01(t / 1f);
-                _titleAlpha = t < 0.8f ? 0f : t < 1.5f ? (t - 0.8f) / 0.7f : t < 3.2f ? 1f : Mathf.Clamp01(1f - (t - 3.2f) / 0.6f);
+                _titleAlpha = t < 0.8f ? 0f : t < 1.5f ? (t - 0.8f) / 0.7f : t < 3.6f ? 1f : Mathf.Clamp01(1f - (t - 3.6f) / 0.6f);
+                if (departed < 0f && AThousandDawns.Fx.InkTransition.IsPlaying) departed = t;
+                if (departed >= 0f) { Walk(Vector3.zero); _fade = Mathf.Clamp01((t - departed - 0.85f) / 0.3f); if (t - departed >= 1.15f) _cut = true; return; } // 수묵화가 다 펼쳐지면(약 0.9초) 검게 닫고 끊어요 (그 뒤 갈림길 두루마리가 나와요)
                 if (player == null || run == null) return;
                 player.Heal(9999f);
-                if (!opened)
-                {
-                    Vector3 to = run.TreePosition - player.transform.position; to.y = 0f;
-                    bool near = run.NearSpot == RoomRun.VillageSpot.Tree;
-                    Walk(near ? Vector3.zero : to);
-                    if (near && t > 3.2f) { Walk(Vector3.zero); run.UseSpot(RoomRun.VillageSpot.Tree); opened = true; openedAt = t; } // 매화나무 · 회귀록
-                }
-                else if (t - openedAt > 3.8f && t - openedAt < 3.9f) _tap.Add(Key.B); // 회귀록 닫기
+                Vector3 to = run.VillageExit - player.transform.position; to.y = 0f;
+                Walk(to); // 어귀까지 걸어요 (닿으면 RoomRun이 떠나요)
             });
             Walk(Vector3.zero);
-            yield return FadeOut(0.4f);
+            RoomRun.Transitions = false;
         }
 
         // boss가 없으면 그 지역 싸우는 방 하나 (일반 적 웨이브), 있으면 층 첫 방에 그 보스만 불러 일대일
@@ -261,6 +259,7 @@ namespace AThousandDawns.Trailer
                 File.WriteAllBytes(Path.Combine(_out, "frames", $"f{_frame:00000}.jpg"), tex.EncodeToJPG(92));
                 Destroy(tex);
                 _frame++;
+                if (_cut) { _cut = false; yield break; } // 장면을 여기서 끊어요
             }
         }
 

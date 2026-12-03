@@ -29,6 +29,7 @@ namespace AThousandDawns.Prototype
 
         public bool InVillage => _phase == Phase.Village;
         public Vector3 TreePosition => village.center + TreeOffset; // 매화나무 자리 (트레일러 연출이 그쪽으로 걸어가요)
+        public Vector3 VillageExit => village.exit;                  // 마을 어귀 (트레일러 연출이 걸어 나가요)
         public VillageSpot NearSpot { get; private set; }
         MetaSave _villageMeta; // 마을에 있는 동안 (회귀록을 닫을 때 다시 읽어요)
         bool _villageBookOpen;

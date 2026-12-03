@@ -17,7 +17,7 @@
 - 아트 시안을 맡기기 전에 그 오브젝트가 Play 화면에서 실제로 보이는지 확인해요. 편집 화면과 게임 화면이 달라요: 바닥은 InkRegionLook이 지역 텍스처로 바꾸고 (죽림 = Floor_BambooGrove), 죽림 방은 ShowBushes가 풀숲을 꺼요 (덤불 시안 3~5차가 헛걸음).
 - Unity MCP `Unity_RunCommand` 안에서 Undo.RevertAllDownToGroup은 되돌리지 못해요. 열린 씬을 잠깐 바꿔 캡처할 땐 미리 씬이 저장된 상태인지 보고, 끝나면 `EditorSceneManager.OpenScene`으로 다시 불러와요 (delayCall은 에디터가 뒤에 있으면 안 돌아요).
 - 주인공 동작 클립을 새로 만들면 PlayerRig.cs의 반복(loopTime) 목록에도 넣어요. 빠지면 한 번 재생하고 멈춰요 (IdleBare·RunBare: 걷다가 1~2초 뒤 다리가 멈췄어요).
-- PowerShell `Get-Content`는 `-Encoding UTF8` 없이 쓰면 한글이 깨져요. 중괄호가 든 치환은 perl 대신 Edit 도구로 해요.
+- PowerShell `Get-Content`는 `-Encoding UTF8` 없이 쓰면 한글이 깨져요. 중괄호나 `||`가 든 치환은 perl · sed 대신 Edit 도구로 해요 (`s|…|…|`에 `||`가 섞여 빈 패턴이 되어 파일 모든 줄 앞에 붙은 적이 있어요).
 - 런타임 스크립트가 공유 재질 에셋(바닥 Ink3D_Floor 등)을 바꿀 때, 원래 값은 Start에서 재질을 읽지 말고 씬 빌드 때 적어 둬요. 이전 실행이 되돌리지 못한 값이 원래 값이 되어 곱이 쌓여요 (타일 4 → 62.5). 바꾼 뒤엔 EditMode 테스트를 두 번 돌려 재질이 그대로인지 봐요.
 - Blender Skin 모디파이어는 굵은 줄기·가지 이음매에 구멍을 남기고, 구멍 난 면을 Voxel Remesh하면 줄기가 통째로 사라져요. 마디마다 닫힌 공·원뿔을 놓고 Remesh로 녹여요 (Trees/Tools~/treeskel.py).
 - VARCO 모델은 메시가 뿌리 오브젝트에 바로 붙어 있어요. 모델 공간으로 되돌릴 때 그 오브젝트의 장면 자리·방향·크기는 빼고 눕힘 보정(X 90°)만 써요 (잎이 9m로 어긋났어요).
