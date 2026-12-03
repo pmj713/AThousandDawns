@@ -51,13 +51,15 @@ namespace AThousandDawns.Trailer
             _out = Arg("-trailerOut") ?? Path.Combine(Application.persistentDataPath, "Trailer");
             _music = Arg("-trailerMusic");
             Directory.CreateDirectory(Path.Combine(_out, "frames"));
-            foreach (var f in Directory.GetFiles(Path.Combine(_out, "frames"), "*.jpg")) File.Delete(f);
+            var audioOnly = Arg("-trailerAudioOnly"); // "프레임,보스 곡 프레임,로고 프레임": 찍지 않고 소리만 다시 섞어요 (찍어 둔 프레임은 그대로)
+            if (audioOnly == null) foreach (var f in Directory.GetFiles(Path.Combine(_out, "frames"), "*.jpg")) File.Delete(f);
             MetaSave.PathOverride = Path.Combine(_out, "trailer_meta.json");
             new MetaSave { runs = 1, tutorialFloorDone = true }.Save();
             AudioListener.volume = 0f; // 촬영 중 스피커로는 소리를 내지 않아요 (소리는 따로 섞어요)
             _font = Resources.Load<Font>("Fonts/GowunBatang-Bold");
             Application.logMessageReceived += (msg, stack, type) => { if (type == LogType.Exception) { Debug.Log("[트레일러] 예외로 멈춰요"); Application.Quit(1); } }; // 멈춘 채 남지 않게
-            StartCoroutine(Run());
+            if (audioOnly != null) StartCoroutine(AudioOnly(audioOnly));
+            else StartCoroutine(Run());
         }
 
         static string Arg(string name)
@@ -94,6 +96,18 @@ namespace AThousandDawns.Trailer
             yield return WriteAudio();
             File.WriteAllText(Path.Combine(_out, "info.json"), $"{{\"width\":{Screen.width},\"height\":{Screen.height},\"fps\":{Fps},\"frames\":{_frame}}}");
             Debug.Log($"[트레일러] {_frame}프레임 ({_frame / (float)Fps:0.0}초) → {_out}");
+            Application.Quit();
+        }
+
+        // 소리만 다시 섞기: 찍어 둔 영상의 프레임 수 · 보스 곡 시작 · 로고 시작 프레임을 받아 audio.f32만 새로 써요
+        IEnumerator AudioOnly(string spec)
+        {
+            var parts = spec.Split(',');
+            _frame = int.Parse(parts[0]);
+            _bossFrame = parts.Length > 1 ? int.Parse(parts[1]) : -1;
+            _logoFrame = parts.Length > 2 ? int.Parse(parts[2]) : -1;
+            yield return WriteAudio();
+            Debug.Log($"[트레일러] 소리만 다시 섞었어요 · {_frame}프레임 ({_frame / (float)Fps:0.0}초)");
             Application.Quit();
         }
 
@@ -379,14 +393,14 @@ namespace AThousandDawns.Trailer
                 yield return LoadMusic(Path.Combine(_music, "Title.mp3"), (d, r, c) => { title = d; rate = r; channels = c; });
                 yield return LoadMusic(Path.Combine(_music, "Boss.mp3"), (d, r, c) => bossSong = d);
             }
-            float length = _frame / (float)Fps, bossAt = _bossFrame < 0 ? -1f : _bossFrame / (float)Fps, logoAt = _logoFrame < 0 ? length : _logoFrame / (float)Fps;
+            float length = _frame / (float)Fps, bossAt = _bossFrame < 0 ? -1f : _bossFrame / (float)Fps;
             int total = Mathf.RoundToInt(length * rate);
             using var writer = new BinaryWriter(File.Create(Path.Combine(_out, "audio.f32")));
             for (int i = 0; i < total; i++)
             {
                 float time = i / (float)rate;
                 float toBoss = bossAt < 0f ? 0f : Mathf.Clamp01(time - bossAt);
-                float master = Mathf.Clamp01(time / 0.8f) * Mathf.Clamp01((logoAt + 0.8f - time) / 1f) * 0.9f; // 로고가 뜨면 1초 안에 음악이 사라져요 (12-03: 줄어드는 동안 보스 곡 악절이 들렸어요)
+                float master = Mathf.Clamp01(time / 0.8f) * Mathf.Clamp01((length - time) / 1.5f) * Mathf.Clamp01((length - 0.5f - time) / 0.05f) * 0.9f; // 끝 1.5초 줄이고 마지막 0.5초는 소리 없이 (12-03: 그 사이 보스 곡 악절이 들렸어요)
                 for (int c = 0; c < channels; c++)
                 {
                     float a = Sample(title, time, c, rate, channels), b = bossAt < 0f ? 0f : Sample(bossSong, time - bossAt + 2f, c, rate, channels); // 보스 곡은 2초 들어간 데부터
