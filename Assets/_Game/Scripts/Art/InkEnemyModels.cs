@@ -120,6 +120,12 @@ namespace AThousandDawns.Art
         static readonly Dictionary<string, (float start, float impact)> Strikes = new Dictionary<string, (float, float)>
         {
             ["OverheadSmash"] = (0.28f, 0.39f),   // 오우거 몽둥이 내려찍기 · 바위 뿌리기 (클립을 재어 봤어요)
+            ["MeteorSwing"] = (0f, 0.88f),        // 철룡 유성추 내려찍기: 예고 내내 유성추를 돌리다 끝에 몸 앞 바닥을 찍어요 (예고가 짧으면 중간부터)
+        };
+        // 패턴 이름만 바뀐 동작 (씬의 동작 목록은 PrototypeSceneBuilder를 다시 돌려야 새 이름이 들어가요. 그전까지 옛 이름으로도 찾아요)
+        static readonly Dictionary<string, string> OldAttackNames = new Dictionary<string, string>
+        {
+            ["유성추 내려찍기"] = "유성추 휘두르기",   // 플레이테스트 12-01 (12-03: 이름이 안 맞아 철룡이 동작 없이 찍었어요)
         };
         float _strikeLead;             // >0: 예고가 이만큼 남으면 휘둘러요
         OgreBrain _ogre;               // 바위 뿌리기 (공격 단계 밖의 내리치기)
@@ -378,6 +384,9 @@ namespace AThousandDawns.Art
                     if (_buddha != null && _buddha.Phase >= 2 && m.state == "Palm" && _animator.HasState(0, Animator.StringToHash("Palm3"))) move.state = "Palm3";
                     return move;
                 }
+            if (OldAttackNames.TryGetValue(name, out var old))
+                foreach (var m in _moves)
+                    if (m.attack == old) return m;
             return new InkEnemyModels.Move { state = "Attack", mode = _windupPlays ? InkEnemyModels.MoveMode.Play : InkEnemyModels.MoveMode.Swing };
         }
 
@@ -551,8 +560,9 @@ namespace AThousandDawns.Art
                         _strikeLead = 0f;
                         if (_move.mode == InkEnemyModels.MoveMode.Swing && string.IsNullOrEmpty(_move.ready) && Strikes.TryGetValue(_move.state, out var strike))
                         {
-                            _animator.CrossFadeInFixedTime(Animator.StringToHash(_move.state), raiseBlend, 0, strike.start);
-                            _strikeLead = strike.impact - strike.start;
+                            float startAt = Mathf.Max(strike.start, strike.impact - _brain.AttackWindupLeft);   // 예고가 휘두르는 시간보다 짧으면 중간부터
+                            _animator.CrossFadeInFixedTime(Animator.StringToHash(_move.state), raiseBlend, 0, startAt);
+                            _strikeLead = Mathf.Max(0.001f, strike.impact - startAt);
                         }
                         else Play(string.IsNullOrEmpty(_move.ready) ? _move.state : _move.ready, raiseBlend);
                         _swung = false;

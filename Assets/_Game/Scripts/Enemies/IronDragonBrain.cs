@@ -7,7 +7,7 @@ namespace AThousandDawns.Enemies
     // 수채주 철룡 (장강 수채 보스, 몬스터 시트 66행): 체력 1900 · 공격 25 · 강인함 6 · 방어 15% (장강 배율 전 → 5700 · 40). 쇠사슬 유성추를 쓰는 수적 두목.
     // 보스 공통: 경직·넉백 없음, 빙결 1초 + 패턴 취소, 체력 50%에서 2초 전환 (무적), 같은 패턴은 연속 2번까지.
     // 1페이즈
-    //   유성추 내려찍기: 가까우면 예고 0.9 · 몸 앞 3.5칸 자리를 손 무기로 내려찍어 그 둘레 2.2칸 ×1.0 + 넉백 2칸 (플레이테스트 12-01: 부채꼴 휘두르기에서 동작에 맞춰 바꿨어요)
+    //   유성추 내려찍기: 가까우면 예고 0.9 · 몸 앞 1.5칸 자리(동작에서 유성추가 닿는 곳, 12-03)를 손 무기로 내려찍어 그 둘레 2.2칸 ×1.0 + 넉백 2칸 (플레이테스트 12-01: 부채꼴 휘두르기에서 동작에 맞춰 바꿨어요)
     //   닻 충격파: 멀면 예고 0.9초 뒤 제자리에 닻을 내리꽂아요 → 충격파 고리 3개가 0.6초 간격으로 퍼져 나가요
     //             (초당 5칸, 두께 0.8칸, 10칸까지). 고리 띠 안에 있으면 고리마다 한 번 ×0.7 (대시로 뚫거나 고리 사이에 서요)
     //   사슬 당기기: 7칸 밖에 2초 넘게 있으면 예고 0.7 · 직선 10칸 (폭 1.2칸) ×0.6, 맞으면 철룡 2.5칸 앞까지 끌려오고 곧바로 유성추 내려찍기 (예고 절반)
@@ -106,7 +106,7 @@ namespace AThousandDawns.Enemies
             _phase2Ratio = Tuning("phase2_hp_ratio", 0.5f);
             _maxRepeat = Mathf.RoundToInt(Tuning("max_repeat", 2f));
             _swingWindup = Tuning("swing_windup", 0.9f);
-            _swingReach = Tuning("swing_reach", 3.5f);   // 무기가 바닥에 닿는 자리까지 (몸 앞)
+            _swingReach = Tuning("swing_reach", 1.5f);   // 무기가 바닥에 닿는 자리까지 (몸 앞)
             _swingRadius = Tuning("swing_hit_radius", 2.2f); // 내리찍은 자리 둘레
             _swingRatio = Tuning("swing_ratio", 1f);
             _swingKnockback = Tuning("swing_knockback", 2f);

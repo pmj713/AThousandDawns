@@ -222,7 +222,7 @@ namespace AThousandDawns.EditorTools
             ["IronDragon"] = new[]
             {
                 new MoveSpec { state = "Defeat", clips = new[] { "Defeat" }, mode = MoveMode.Run },   // 최후: 마지막 자세로 무너진 뒤 먹으로 흩어져요 (InkCorpse.Style.Dissolve)
-                new MoveSpec { attack = "유성추 휘두르기", state = "MeteorSwing", clips = new[] { "MeteorSwing" } },
+                new MoveSpec { attack = "유성추 내려찍기", state = "MeteorSwing", clips = new[] { "MeteorSwing" } },   // 예고 내내 돌리다 끝에 몸 앞 바닥을 찍어요 (플레이테스트 12-01 이름 바뀜)
                 new MoveSpec { attack = "닻 충격파", state = "MeteorSlam", clips = new[] { "MeteorSlam" } },   // 패턴 개편: 유성추를 땅에 박아요 (예전 "유성추 내려찍기")
                 new MoveSpec { attack = "사슬 당기기", state = "ChainThrow", clips = new[] { "ChainThrow" } },
                 new MoveSpec { attack = "수하 부르기", state = "Command", clips = new[] { "Command" }, mode = MoveMode.Play },
