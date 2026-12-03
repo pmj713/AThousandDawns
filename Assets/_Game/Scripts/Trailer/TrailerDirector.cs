@@ -67,15 +67,27 @@ namespace AThousandDawns.Trailer
             return null;
         }
 
+        // 보스 곡이 나오는 동안 미니보스(고수) · 보스를 3초씩 빠르게 이어 붙여요 (플레이테스트 12-03). 지역 · 이름 · 자막 소개
+        static readonly (int region, EnemyKind kind, string name, string line)[] Bosses =
+        {
+            (0, EnemyKind.Nokrim, "녹림왕", "죽림의 주인"),
+            (0, EnemyKind.Qingzhu, "청죽객", "죽림 고수"),
+            (1, EnemyKind.Hyegwang, "파계승 혜광", "폐사찰 고수"),
+            (1, EnemyKind.BloodBuddha, "혈불", "폐사찰의 주인"),
+            (2, EnemyKind.IronDragon, "수채주 철룡", "장강 수채의 주인"),
+            (1, EnemyKind.Ogre, "오우거", "차원 너머에서"),
+            (2, EnemyKind.DeathKnight, "데스나이트", "차원 너머에서"),
+        };
+
         IEnumerator Run()
         {
             Time.captureFramerate = Fps;
             yield return VillageShot();
-            yield return FightShot(0, "죽림", "대나무 숲의 녹림도", 6f, null);
-            yield return FightShot(1, "폐사찰", "무너진 절의 파계승들", 5.5f, null);
-            _bossFrame = _frame;
-            yield return FightShot(2, "장강 수채", "수채주 철룡", 6f, EnemyKind.IronDragon);
-            yield return FightShot(3, "천마총", "천마", 6.5f, EnemyKind.HeavenlyDemon);
+            yield return FightShot(0, "죽림", "대나무 숲의 녹림도", 5f, null);
+            yield return FightShot(1, "폐사찰", "무너진 절의 파계승들", 4.5f, null);
+            _bossFrame = _frame; // 여기서부터 보스 곡
+            foreach (var b in Bosses) yield return FightShot(b.region, b.name, b.line, 3f, b.kind, fade: 0.18f);
+            yield return FightShot(3, "천마", "천마총의 끝", 5f, EnemyKind.HeavenlyDemon, ultimate: true, fade: 0.18f);
             yield return EndCard();
             Time.captureFramerate = 0;
             yield return WriteAudio();
@@ -117,7 +129,8 @@ namespace AThousandDawns.Trailer
             yield return FadeOut(0.4f);
         }
 
-        IEnumerator FightShot(int region, string place, string line, float seconds, EnemyKind? boss)
+        // boss가 없으면 그 지역 싸우는 방 하나 (일반 적 웨이브), 있으면 층 첫 방에 그 보스만 불러 일대일
+        IEnumerator FightShot(int region, string place, string line, float seconds, EnemyKind? boss, bool ultimate = false, float fade = 0.4f)
         {
             RoomRun.SkipVillage = true;
             RoomRun.SeedOverride = 4200 + region * 7;
@@ -128,24 +141,30 @@ namespace AThousandDawns.Trailer
             var director = FindAnyObjectByType<EnemyDirector>();
             var player = FindAnyObjectByType<PlayerController>();
             SetHud(false); // 전투는 화면만
-            Debug.Log($"[트레일러] 지역 {region}: 판 {run != null} · 판 지도 {run?.Map != null} · 감독 {director != null} · 플레이어 {player != null} · 결투장 {arena != null}");
             run.SetRegionForTest(region);
             run.BeginFork(2);
             run.ChooseFork(0);
-            var room = run.Map.Rooms.FirstOrDefault(r => r.HasFight && r.FixedWaves == null && r.Kind == FloorRoomKind.Combat)
-                       ?? run.Map.Rooms.FirstOrDefault(r => r.HasFight);
-            if (room != null) run.Enter(room, 0);
-            yield return Settle(1.2f);
-            if (boss.HasValue && arena != null) arena.SpawnMaster(boss.Value);
-            yield return Settle(0.6f);
+            if (!boss.HasValue)
+            {
+                var room = run.Map.Rooms.FirstOrDefault(r => r.HasFight && r.FixedWaves == null && r.Kind == FloorRoomKind.Combat)
+                           ?? run.Map.Rooms.FirstOrDefault(r => r.HasFight);
+                if (room != null) run.Enter(room, 0);
+                yield return Settle(1.8f);
+            }
+            else
+            {
+                yield return Settle(0.3f);
+                if (arena != null) arena.SpawnMaster(boss.Value);
+                yield return Settle(1.1f); // 깨어나 다가와요
+            }
+            Debug.Log($"[트레일러] {place}: 적 {director.Enemies.Count}");
             _caption = place;
             _captionLine = line;
-            float dash = 0.8f, skill = 1.6f;
-            bool ultimate = boss.HasValue;
+            float dash = 0.8f, skill = 1.2f;
             yield return Record(seconds, t =>
             {
-                _fade = 1f - Mathf.Clamp01(t / 0.4f);
-                _captionAlpha = t < 0.3f ? 0f : t < 0.8f ? (t - 0.3f) / 0.5f : t < seconds - 1.2f ? 1f : Mathf.Clamp01((seconds - 0.4f - t) / 0.8f);
+                _fade = 1f - Mathf.Clamp01(t / fade);
+                _captionAlpha = t < 0.15f ? 0f : t < 0.5f ? (t - 0.15f) / 0.35f : t < seconds - 0.6f ? 1f : Mathf.Clamp01((seconds - 0.2f - t) / 0.4f);
                 if (player == null) return;
                 player.Heal(9999f);
                 if (arena != null && arena.IsChoosing) arena.Choose(0);
@@ -155,18 +174,18 @@ namespace AThousandDawns.Trailer
                     var cam = Camera.main;
                     if (cam != null) { var sp = cam.WorldToScreenPoint(target.transform.position + Vector3.up * 0.8f); _mouse = new Vector2(sp.x, sp.y); }
                     Vector3 to = target.transform.position - player.transform.position; to.y = 0f;
-                    Walk(to.magnitude > 2.2f ? to : Vector3.zero); // 붙어서 싸워요
-                    _left = to.magnitude < 3.2f;
+                    Walk(to.magnitude > 2.4f ? to : Vector3.zero); // 붙어서 싸워요
+                    _left = to.magnitude < 3.4f;
                 }
                 else { Walk(Vector3.zero); _left = false; }
-                if (t > dash) { dash += 1.7f; _tap.Add(Key.Space); }
-                if (t > skill) { skill += 2.6f; _rightTap = true; }
-                if (ultimate && t > seconds * 0.45f) { ultimate = false; player.FillGauge(); _tap.Add(Key.Q); } // 절초 한 번
+                if (t > dash) { dash += 1.6f; _tap.Add(Key.Space); }
+                if (t > skill) { skill += 2.2f; _rightTap = true; }
+                if (ultimate && t > seconds * 0.4f) { ultimate = false; player.FillGauge(); _tap.Add(Key.Q); } // 절초 한 번
             });
             Walk(Vector3.zero);
             _left = false;
             _captionAlpha = 0f;
-            yield return FadeOut(0.35f);
+            yield return FadeOut(Mathf.Max(0.2f, fade));
         }
 
         IEnumerator EndCard()
