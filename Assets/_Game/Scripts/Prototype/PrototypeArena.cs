@@ -13,12 +13,9 @@ namespace AThousandDawns.Prototype
     // 시험판 맵: 넓은 죽림에 일반 적 8종을 한 마리씩, 북쪽 결투장에 녹림왕을 놓아 둬요.
     // 적은 플레이어가 가까이 오거나(enemy.wake_radius) 맞기 전까지 가만히 있어요.
     // 결투장에 들어가 녹림왕이 깨어나면 입구가 결계로 막히고, 녹림왕이 쓰러지면 열려요. 다 쓰러뜨리면 잠시 뒤 다시 놓아요.
-    // 1 졸개 · 2 멧돼지 · 3 궁수 (방마다 최대 2명) · 4 들개 둘 · 5 방패 산적 · 6 나팔수 · 7 화약 산적 · 8 청죽사 는 플레이어 근처에 바로 깨어 있는 채로,
-    // 9 녹림왕은 결투장에 불러요. G로 기세를 채우고, F5로 처음부터 다시 해요. (R은 조작 시트에서 금창약 키라 비워 둬요)
-    // 기물이 생기기 전까지 키워드 개수를 0 → 2 → 4 → 6 → 0 으로 돌려요: F1 #열양 · F2 #빙백 · F3 #뇌정 · F4 #강기 · F6 #금강 · F7 #경공 · F8 #마도 · F9 #정종
-    // 기물 상태별 개수는 0 → 5 → 0: F10 기 부족 · F11 운기 · F12 주화입마 (#경공·#마도·#정종이 읽어요)
     // 기물 (간이 방식, 경맥도 전): 들판의 무리나 녹림왕을 다 쓰러뜨리면 3개 중 하나 고르기 (1·2·3, Esc 넘기기, 고르는 동안 시간 정지).
-    // I 기물 고르기 바로 열기 · E 경맥도 (MeridianScreen: 고른 기물은 경맥도 빈 칸에 왼쪽 위부터 놓이고, 가득 차면 보관함으로)
+    // E 경맥도 (MeridianScreen: 고른 기물은 경맥도 빈 칸에 왼쪽 위부터 놓이고, 가득 차면 보관함으로)
+    // 시험 키(적 부르기 · 기세 · 키워드 단계 · F5 등)는 빌드 준비로 뺐어요 (12-03)
     public sealed class PrototypeArena : MonoBehaviour
     {
         [Serializable]
@@ -32,7 +29,7 @@ namespace AThousandDawns.Prototype
         public static bool AutoSpawn = true;
 
         [SerializeField] EnemyDirector director;
-        [SerializeField] bool sandbox = true; // 끄면 판 구조 씬 (RoomRun이 적·보상을 맡고, 여기선 시험 키·기물 고르기·녹림왕만)
+        [SerializeField] bool sandbox = true; // 끄면 판 구조 씬 (RoomRun이 적·보상을 맡고, 여기선 기물 고르기·녹림왕만)
         [SerializeField] GameObject bossGate;
         [SerializeField] Vector3 bossZoneCenter = new Vector3(0f, 0f, 16.5f);
         [SerializeField] float respawnDelay = 3f;
@@ -93,101 +90,11 @@ namespace AThousandDawns.Prototype
         void Update()
         {
             var keyboard = Keyboard.current;
-            if (keyboard != null && keyboard.f5Key.wasPressedThisFrame)
-            {
-                Time.timeScale = 1f;
-                SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
-                return;
-            }
             if (UpdateDiscard(keyboard)) return; // 둘 곳이 없는 새 기물: 버릴 기물 고르기 (갈림길·객잔·이벤트 위에도 떠요)
             if (Blocked) return;
             if (_meridian != null && _meridian.IsOpen) return; // 경맥도를 보는 동안은 다른 키를 받지 않아요
             if (UpdateItemChoice(keyboard)) return; // 기물을 고르는 동안은 다른 키를 받지 않아요
-            if (keyboard != null)
-            {
-                bool elite = keyboard.shiftKey.isPressed; // Shift + 숫자: 정예 (특성은 무작위)
-                bool temple = keyboard.altKey.isPressed;  // Alt + 1~5: 폐사찰 일반 적 (Alt+Shift는 정예)
-                bool river = keyboard.ctrlKey.isPressed;  // Ctrl + 1~6: 장강 수채 일반 적 (Ctrl+Shift는 정예)
-                if (river && temple) // Ctrl + Alt + 1~5: 천마총 일반 적 (Ctrl+Alt+Shift는 정예)
-                {
-                    if (keyboard.digit1Key.wasPressedThisFrame) SpawnKey(EnemyKind.Cultist, elite);
-                    if (keyboard.digit2Key.wasPressedThisFrame) SpawnKey(EnemyKind.BloodArcher, elite);
-                    if (keyboard.digit3Key.wasPressedThisFrame) SpawnKey(EnemyKind.BloodShaman, elite);
-                    if (keyboard.digit4Key.wasPressedThisFrame) SpawnKey(EnemyKind.DemonGuard, elite);
-                    if (keyboard.digit5Key.wasPressedThisFrame) SpawnKey(EnemyKind.BloodBomber, elite);
-                }
-                else if (river)
-                {
-                    if (keyboard.digit1Key.wasPressedThisFrame) { SpawnKey(EnemyKind.Pirate, elite); SpawnKey(EnemyKind.Pirate, elite); } // 수적 졸개는 둘씩
-                    if (keyboard.digit2Key.wasPressedThisFrame) SpawnKey(EnemyKind.Harpooner, elite);
-                    if (keyboard.digit3Key.wasPressedThisFrame) SpawnKey(EnemyKind.Anchor, elite);
-                    if (keyboard.digit4Key.wasPressedThisFrame) SpawnKey(EnemyKind.Rattan, elite);
-                    if (keyboard.digit5Key.wasPressedThisFrame) SpawnKey(EnemyKind.WaterGhost, false);
-                    if (keyboard.digit6Key.wasPressedThisFrame) SpawnKey(EnemyKind.FlagBearer, elite);
-                }
-                else if (temple)
-                {
-                    if (keyboard.digit1Key.wasPressedThisFrame) SpawnKey(EnemyKind.Wraith, elite);
-                    if (keyboard.digit2Key.wasPressedThisFrame) SpawnKey(EnemyKind.Arhat, elite);
-                    if (keyboard.digit3Key.wasPressedThisFrame) SpawnKey(EnemyKind.Moktak, elite);
-                    if (keyboard.digit4Key.wasPressedThisFrame) SpawnKey(EnemyKind.Monk, elite);
-                    if (keyboard.digit5Key.wasPressedThisFrame) SpawnKey(EnemyKind.Lantern, elite);
-                }
-                else
-                {
-                if (keyboard.digit1Key.wasPressedThisFrame) SpawnKey(EnemyKind.Grunt, elite);
-                if (keyboard.digit2Key.wasPressedThisFrame) SpawnKey(EnemyKind.Boar, elite);
-                if (keyboard.digit3Key.wasPressedThisFrame) SpawnKey(EnemyKind.Archer, elite);
-                if (keyboard.digit4Key.wasPressedThisFrame) { SpawnKey(EnemyKind.Hound, elite); SpawnKey(EnemyKind.Hound, elite); } // 들개는 무리로
-                if (keyboard.digit5Key.wasPressedThisFrame) SpawnKey(EnemyKind.Shield, elite);
-                if (keyboard.digit6Key.wasPressedThisFrame) SpawnKey(EnemyKind.Horn, elite);
-                if (keyboard.digit7Key.wasPressedThisFrame) SpawnKey(EnemyKind.Bomber, elite);
-                if (keyboard.digit8Key.wasPressedThisFrame) SpawnKey(EnemyKind.Snake, elite);
-                if (keyboard.digit9Key.wasPressedThisFrame) SpawnBossForTest();
-                if (keyboard.digit0Key.wasPressedThisFrame) SpawnKey(EnemyKind.Assassin, false); // 마교 살수
-                if (keyboard.minusKey.wasPressedThisFrame) SpawnMaster(EnemyKind.Qingzhu); // 고수 청죽객
-                }
-                if (keyboard.equalsKey.wasPressedThisFrame) SpawnMaster(EnemyKind.IronFist); // 고수 철권 마웅
-                if (keyboard.leftBracketKey.wasPressedThisFrame) SpawnMaster(EnemyKind.Hyegwang); // 폐사찰 고수 파계승 혜광
-                if (keyboard.semicolonKey.wasPressedThisFrame) SpawnMaster(EnemyKind.GoblinChief); // 판타지 고수 고블린 족장 (주술 족장, 플레이테스트 11-30)
-                if (keyboard.quoteKey.wasPressedThisFrame) SpawnMaster(EnemyKind.DarkElf); // 판타지 고수 다크 엘프 검사
-                if (keyboard.commaKey.wasPressedThisFrame) SpawnMaster(EnemyKind.IronDragon); // 장강 보스 수채주 철룡 (결투장 범위를 둬야 해서 고수처럼 불러요)
-                if (keyboard.periodKey.wasPressedThisFrame) SpawnMaster(EnemyKind.Ogre); // 판타지 보스 오우거
-                if (keyboard.rightBracketKey.wasPressedThisFrame && (_boss == null || _boss.IsDead)) _boss = SpawnNearPlayer(EnemyKind.BloodBuddha); // 폐사찰 보스 혈불 (플레이어 곁에)
-                if (keyboard.gKey.wasPressedThisFrame && director != null && director.Player != null) director.Player.FillGauge();
-                if (keyboard.lKey.wasPressedThisFrame && director != null && director.Player != null) director.Player.GainLevelForTest(); // 시험용 레벨업
-                if (keyboard.kKey.wasPressedThisFrame && director != null && director.Player != null) director.Player.KillForTest(); // 시험용: 바로 쓰러지기
-                if (keyboard.tKey.wasPressedThisFrame && FindAnyObjectByType<RoomRun>() is RoomRun run) run.JumpToLastRegionForTest(); // 시험용: 바로 천마총으로 (누를 때만 찾아요)
-                if (keyboard.vKey.wasPressedThisFrame && director != null && director.Player != null) director.Player.SetWeapon(director.Player.UsesDagger ? WeaponKind.Sword : WeaponKind.Dagger); // 시험용: 검 ↔ 비도
-                if (keyboard.hKey.wasPressedThisFrame && director != null && director.Player != null) // 시험용: 비급 바꾸기 (회선참 → 죽림섬 → 붕산권 → 금강장 → 회선참)
-                {
-                    var p = director.Player;
-                    p.LearnSkill((SkillKind)(((int)p.Skill + 1) % System.Enum.GetValues(typeof(SkillKind)).Length));
-                    Debug.Log($"[시험] 비급: {PlayerController.SkillLabel(p.Skill)} · 지금 초식 {p.SkillName}");
-                }
-                if (keyboard.oKey.wasPressedThisFrame && director != null && director.Player != null && director.Player.Items != null) CycleForge(director.Player.Items, keyboard.shiftKey.isPressed ? 1 : 0); // 시험용: 무기 홈
-                if (keyboard.pKey.wasPressedThisFrame && director != null && director.Player != null && director.Player.Items != null && !director.Player.Items.Board.EquipMode) // 시험용: 부품 셋 (경맥도에서만)
-                {
-                    director.Player.Items.AddPart(PartKind.Tongmaek);
-                    director.Player.Items.AddPart(PartKind.Jeomhyeol);
-                    director.Player.Items.AddPart(PartKind.Hanok);
-                }
-                if (director != null && director.Player != null && director.Player.Keywords != null)
-                {
-                    if (keyboard.f1Key.wasPressedThisFrame) director.Player.Keywords.CycleStage(Keyword.Yeolyang);
-                    if (keyboard.f2Key.wasPressedThisFrame) director.Player.Keywords.CycleStage(Keyword.Bingbaek);
-                    var keywords = director.Player.Keywords;
-                    if (keyboard.f3Key.wasPressedThisFrame) keywords.CycleStage(Keyword.Noejeong);
-                    if (keyboard.f4Key.wasPressedThisFrame) keywords.CycleStage(Keyword.Ganggi);
-                    if (keyboard.f6Key.wasPressedThisFrame && keywords.CycleStage(Keyword.Geumgang) >= 2) director.Player.EnterRoom(); // 바로 시험할 수 있게 방 보호막도
-                    if (keyboard.f7Key.wasPressedThisFrame) keywords.CycleStage(Keyword.Gyeonggong);
-                    if (keyboard.f8Key.wasPressedThisFrame) keywords.CycleStage(Keyword.Mado);
-                    if (keyboard.f9Key.wasPressedThisFrame) keywords.CycleStage(Keyword.Jeongjong);
-                    if (keyboard.f10Key.wasPressedThisFrame) keywords.CycleQi(QiState.Lacking);
-                    if (keyboard.f11Key.wasPressedThisFrame) keywords.CycleQi(QiState.Circulating);
-                    if (keyboard.f12Key.wasPressedThisFrame) keywords.CycleQi(QiState.Deviated);
-                }
-            }
+            // 시험 키(적 부르기 · 기세 · 레벨업 · 키워드 단계 · F5 다시 시작 등)는 빌드 준비로 모두 뺐어요 (12-03). 부르던 함수(…ForTest)는 테스트가 직접 써요
 
             // 녹림왕이 쓰러지면 결계가 풀려요
             if (bossGate != null && bossGate.activeSelf && (_boss == null || _boss.IsDead)) SetGate(false);
@@ -215,16 +122,6 @@ namespace AThousandDawns.Prototype
             }
             SpawnBoss();
             if (director.Player != null) director.Player.EnterRoom(); // #금강 2단계: 방에 들어갈 때마다 보호막
-        }
-
-        // 시험용 9키: 결투장 근처면 결투장에, 멀리 있으면(수묵 시험판처럼 결투장이 화면 밖) 플레이어 곁에 깨어 있는 채로 불러요
-        void SpawnBossForTest()
-        {
-            if (_boss != null && !_boss.IsDead) return;
-            Vector3 d = director != null && director.Player != null ? director.Player.transform.position - bossZoneCenter : Vector3.zero;
-            d.y = 0f;
-            if (d.magnitude <= 12f) { SpawnBoss(); return; }
-            _boss = SpawnNearPlayer(EnemyKind.Nokrim);
         }
 
         // kind: 지역 보스 (죽림 녹림왕 · 폐사찰 혈불). 결투장은 같은 자리
@@ -354,10 +251,6 @@ namespace AThousandDawns.Prototype
                 return true;
             }
 
-            if (keyboard != null)
-            {
-                if (keyboard.iKey.wasPressedThisFrame) _pendingOffers++;
-            }
             if (_pendingOffers > 0 && !player.IsDead) OpenOffer(player);
             return IsChoosing;
         }
@@ -455,24 +348,6 @@ namespace AThousandDawns.Prototype
             }
             if (master is IMasterBrain info) info.SetZone(zone, masterZoneSize);
             return master;
-        }
-
-        // 무기 홈 키워드: 빈 홈 → 열양 → 빙백 → 뇌정 → 강기 → 금강 → 경공 → 빈 홈
-        static void CycleForge(PlayerItems items, int slot)
-        {
-            var cur = items.ForgeSlot(slot);
-            int next = cur.HasValue ? (int)cur.Value + 1 : 0;
-            items.SetForgeSlot(slot, next > (int)Keyword.Gyeonggong ? (Keyword?)null : (Keyword)next);
-        }
-
-        void SpawnKey(EnemyKind kind, bool elite)
-        {
-            var enemy = SpawnNearPlayer(kind);
-            if (enemy == null || !elite) return;
-            var traits = new List<EliteTrait>();
-            foreach (EliteTrait t in Enum.GetValues(typeof(EliteTrait)))
-                if (EnemyBrain.Allows(kind, t)) traits.Add(t);
-            if (traits.Count > 0) enemy.MakeElite(traits[UnityEngine.Random.Range(0, traits.Count)]);
         }
 
         // 플레이어 둘레(6칸)에서 벽·대나무와 겹치지 않는 자리에 바로 깨어 있는 채로 불러요.

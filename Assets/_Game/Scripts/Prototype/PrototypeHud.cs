@@ -98,68 +98,7 @@ namespace AThousandDawns.Prototype
             EnsureStyles();
             if (_camera == null) _camera = Camera.main;
 
-            GUILayout.BeginArea(new Rect(16, InkHud.Height, 700, 466), GUI.skin.box); // 왼쪽 위 수묵 HUD 아래
-            GUILayout.Label("일조천회 시험판 · 전투", _label);
-            GUILayout.Label($"{KeyName(AThousandDawns.Core.Bind.MoveUp)}{KeyName(AThousandDawns.Core.Bind.MoveLeft)}{KeyName(AThousandDawns.Core.Bind.MoveDown)}{KeyName(AThousandDawns.Core.Bind.MoveRight)} 이동 · {KeyName(AThousandDawns.Core.Bind.Attack)}(누르고 있기) 평타 · {KeyName(AThousandDawns.Core.Bind.Skill)} 초식 · {KeyName(AThousandDawns.Core.Bind.Ultimate)} 절초 · {KeyName(AThousandDawns.Core.Bind.Dash)} 대시 · {KeyName(AThousandDawns.Core.Bind.Potion)} 금창약(누르고 있기) · {KeyName(AThousandDawns.Core.Bind.Meridian)} 경맥도", _label);
-            GUILayout.Label("부르기 (바로 옆): 1 졸개 · 2 멧돼지 · 3 궁수 · 4 들개 · 5 방패 · 6 나팔수 · 7 화약 · 8 청죽사 · 9 녹림왕 (결투장) · 0 살수 · - 청죽객 · = 철권 마웅 · [ 혜광 · ; 고블린 족장 · ' 다크 엘프 · , 철룡 · . 오우거 · ] 혈불 · Shift+숫자 정예", _label);
-            GUILayout.Label("G 기세 채우기 · F5 처음부터 · 키워드 F1 열양 F2 빙백 F3 뇌정 F4 강기 F6 금강 F7 경공 F8 마도 F9 정종 · 기물 상태 F10 기 부족 F11 운기 F12 주화입마 · I 기물 고르기 · E 경맥도 · L 레벨업 · K 쓰러지기 · P 부품 셋 · O / Shift+O 무기 홈 1 / 2 바꾸기 · V 검 ↔ 비도 · H 비급 바꾸기 · T 천마총으로", _wrapLabel);
-            if (player != null)
-            {
-                GUILayout.Label($"체력 {player.Health:0}/{player.MaxHealth:0}", _label);
-                Rect bar = GUILayoutUtility.GetRect(300, 10);
-                bar.width = 300;
-                DrawBar(bar, player.MaxHealth > 0f ? player.Health / player.MaxHealth : 0f, HealthColor);
-                int shield = player.Shields.Total;
-                if (shield > 0) DrawBar(new Rect(bar.x, bar.y - 5f, bar.width, 4f), shield / Mathf.Max(1f, player.MaxHealth), Color.white); // 보호막: 체력바 위 흰 막대
-
-                var combo = player.Combo;
-                string slow = player.SlowLeft > 0f ? $"  · 둔화 {player.SlowRatio:0%} {player.SlowLeft:0.0}초" : "";
-                if (player.BurnStacks > 0) slow += $"  · 화상 {player.BurnStacks}중첩";
-                if (shield > 0) slow += $"  · 보호막 {shield}";
-                if (player.PerfectBonusLeft > 0f) slow += $"  · 간파 다음 공격 +{player.PerfectBonusRatio:0%}";
-                if (player.MadoPenaltyLeft > 0f) slow += $"  · 받는 피해 +30% {player.MadoPenaltyLeft:0.0}초";
-                if (player.GanggiImprintLeft > 0f) slow += $"  · 강기 각인 {player.GanggiImprintLeft:0.0}초";
-                if (player.NoDashLeft > 0f) slow += $"  · 대시 불가 {player.NoDashLeft:0.0}초";
-                if (player.BladeStacks > 0) slow += $"  · 검날 {player.BladeStacks}중첩";
-                if (player.TabletUsed) slow += "  · 불괴 호패 씀";
-                GUILayout.Label($"대시 {player.Dash.Charges}/{player.Dash.MaxCharges}  {(player.IsInvulnerable ? "(무적)" : "")}{slow}", _label);
-                string ultName = UltimateLabel(player);
-                string ultimate = player.IsCastingUltimate ? $"  · {ultName}!" : player.UltimateReady ? $"  · {KeyName(AThousandDawns.Core.Bind.Ultimate)} {ultName} 준비" : $"  · {ultName}";
-                GUILayout.Label($"기세 {player.Gauge:0}/{player.GaugeCap:0}{ultimate}", _label);
-                string drink = player.IsDrinking ? $"  · 마시는 중 {player.PotionProgress:0%}" : "";
-                GUILayout.Label($"금창약 {player.Potions}/{player.PotionMax}{drink}", _label);
-                var level = player.Level;
-                if (level != null) GUILayout.Label($"레벨 {level.Level} · 수련치 {level.Xp}/{level.NeedForNext}{(level.Pending > 0 ? $"  <color=#ffd27a>· 개혈 대기 {level.Pending}</color>" : "")}", _label);
-                string skill = player.IsCastingSkill ? "베는 중" : player.SkillCooldownLeft > 0f ? $"{player.SkillCooldownLeft:0.0}초" : "준비";
-                GUILayout.Label($"{player.SkillName} {skill}", _label);
-                if (combo != null) GUILayout.Label($"평타 {combo.HitIndex + 1}타 · {combo.CurrentPhase}", _label);
-                var keywords = player.Keywords;
-                if (keywords != null)
-                {
-                    GUILayout.BeginHorizontal(); // 키워드마다 아이콘 + 개수
-                    for (int i = 0; i < PlayerKeywords.KeywordCount; i++)
-                    {
-                        var k = (Keyword)i;
-                        var tex = ItemIcons.Get(k);
-                        if (tex != null) GUILayout.Label(tex, GUILayout.Width(22f), GUILayout.Height(22f));
-                        GUILayout.Label($"{PlayerKeywords.Label(k)} {keywords.Count(k)}", _label, GUILayout.ExpandWidth(false));
-                    }
-                    GUILayout.FlexibleSpace();
-                    GUILayout.EndHorizontal();
-                    if (player.Items != null && (player.Items.ForgeSlot(0).HasValue || player.Items.ForgeSlot(1).HasValue))
-                    {
-                        string Slot(int s) => player.Items.ForgeSlot(s) is Keyword fk ? PlayerKeywords.Label(fk) : "빈 홈";
-                        GUILayout.Label($"무기 홈: {Slot(0)} · {Slot(1)}{(player.Items.ForgeSlot(0).HasValue && player.Items.ForgeSlot(0) == player.Items.ForgeSlot(1) ? " <color=#ffd27a>(강화판)</color>" : "")}", _label);
-                    }
-                    GUILayout.Label($"기물 상태: 기 부족 {keywords.Qi(QiState.Lacking)} · 운기 {keywords.Qi(QiState.Circulating)} · 주화입마 {keywords.Qi(QiState.Deviated)}   (2·4·6에서 단계 효과, 4면 절초 각인)", _label);
-                }
-            }
-            if (director != null && director.MeleeTokens != null)
-            {
-                string wave = run != null ? $"{run.StatusText} · " : arena != null && arena.RoundNumber > 0 ? $"{arena.RoundNumber}번째 배치 · " : "";
-                GUILayout.Label($"{wave}적 {director.Enemies.Count}  ·  공격 중 근접 {director.MeleeTokens.InUse}/{director.MeleeTokens.Capacity}, 원거리 {director.RangedTokens.InUse}/{director.RangedTokens.Capacity}", _label);
-            }
-            GUILayout.EndArea();
+            // 왼쪽 위 시험판 안내 상자(조작 · 시험 키 · 체력 · 기세 · 키워드 개수 글)는 빌드 준비로 뺐어요 (12-03). 수묵 HUD(InkHud)가 대신해요
 
             DrawOwnedItems();
 
@@ -206,7 +145,7 @@ namespace AThousandDawns.Prototype
                 KeyHint.Draw(prompt, $"받지 않은 기물이 있어요 · {interact} 다시 열기", _big, _big.fontSize);
 
             if (player != null && player.IsDead && run == null) // 판 구조 씬은 결과 화면이 대신 떠요
-                GUI.Label(new Rect(0, UiScale.Height * 0.4f, UiScale.Width, 60), "쓰러졌어요 · F5 키로 다시 시작", _big);
+                GUI.Label(new Rect(0, UiScale.Height * 0.4f, UiScale.Width, 60), "쓰러졌어요", _big);
 
             // 녹림왕이 깨어나면 화면 아래쪽 가운데에 큰 체력바 (왼쪽 위 도움말과 겹치지 않게)
             // 보스·고수 체력바 (플레이테스트 5차: 보스도 고수 인터페이스라 같은 자리에 두 줄이 겹쳤어요 → 보스는 보스 줄 하나만,
@@ -311,7 +250,7 @@ namespace AThousandDawns.Prototype
             string pending = arena != null && arena.PendingOffers > 0 && !arena.IsChoosing ? $" · 고르기 {arena.PendingOffers}개 남음" : "";
             string bagText = !items.HasBag ? "주머니 없음" : items.BagCapacity < 0 ? $"주머니 {bag}" : $"주머니 {bag}/{items.BagCapacity}";
             GUILayout.Label($"기물 {count}개 ({PlayerItems.ScreenName} {count - bag} · {bagText}){pending}", _label);
-            if (count == 0) GUILayout.Label(run != null ? "기물 길의 보상 방에서 3개 중 하나를 골라요 (I: 바로 고르기)" : "무리를 다 쓰러뜨리면 3개 중 하나를 골라요 (I: 바로 고르기)", _itemLine);
+            if (count == 0) GUILayout.Label(run != null ? "기물 길의 보상 방에서 3개 중 하나를 골라요" : "무리를 다 쓰러뜨리면 3개 중 하나를 골라요", _itemLine);
             if (bag > 0) GUILayout.Label($"<color=#ffd27a>주머니의 기물은 효과가 없어요 · E로 {PlayerItems.ScreenName}에 끼우기</color>", _itemSmall);
             foreach (var item in items.Items)
             {

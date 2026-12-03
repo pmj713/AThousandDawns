@@ -188,7 +188,7 @@ namespace AThousandDawns.Prototype
             float by = area.yMax - 120f;
             GUI.Label(new Rect(x, by, w, 44f), $"회귀의 기억 +{total}   <size={AThousandDawns.Fx.InkUi.Label}><color=#A69E94>(가진 기억 {(done ? r.StoredMemory : r.StoredMemory - r.Memory + total)})</color></size>",
                 AThousandDawns.Fx.InkUi.Text(AThousandDawns.Fx.InkUi.Heading, AThousandDawns.Fx.InkUi.Gold, TextAnchor.MiddleLeft, true));
-            GUI.Label(new Rect(x, by + 56f, w, 30f), "B 회귀록 · Enter · F5 다시 회귀", AThousandDawns.Fx.InkUi.Text(AThousandDawns.Fx.InkUi.Small, AThousandDawns.Fx.InkUi.MutedOnDark));
+            GUI.Label(new Rect(x, by + 56f, w, 30f), "B 회귀록 · Enter 다시 회귀", AThousandDawns.Fx.InkUi.Text(AThousandDawns.Fx.InkUi.Small, AThousandDawns.Fx.InkUi.MutedOnDark));
         }
 
         static int CountLines(RoomRun.ResultView r)

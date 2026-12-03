@@ -8,7 +8,7 @@ using UnityEngine.SceneManagement;
 namespace AThousandDawns.Prototype
 {
     // 판 결과 화면: 쓰러지거나 녹림왕을 잡으면 (보상 기물을 고른 뒤) 떠요.
-    // 돌파한 층과 처치 기록을 회귀의 기억으로 바꿔 보여 주고, 판 밖 저장(MetaSave)에 더해요. Enter·F5로 다시 회귀.
+    // 돌파한 층과 처치 기록을 회귀의 기억으로 바꿔 보여 주고, 판 밖 저장(MetaSave)에 더해요. Enter로 다시 회귀.
     public sealed partial class RoomRun
     {
         public sealed class ResultView
